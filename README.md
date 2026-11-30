@@ -1,30 +1,35 @@
 # ModelGuard
 
-**Enterprise AI Model Governance, Evaluation & Lifecycle Platform**
+**Enterprise AI Model Governance & Lifecycle Workspace**
 
-ModelGuard helps AI platform teams, ML engineers, security reviewers, and risk/compliance stakeholders register models, track versions and datasets, evaluate behavior, review risks, and govern release decisions.
+ModelGuard provides a foundation for teams that need a traceable inventory and governance workflow for machine-learning models, evaluations, risk reviews and operational monitoring.
 
-## Product modules
-- Tenant workspaces, teams, model registry, and access policies
-- Model versions, artifact references, lineage, owners, and deployment metadata
-- Dataset/evaluation-run metadata, test suites, metrics, and reproducibility records
-- Risk assessments, safety/security reviews, approvals, and release gates
-- Drift/incident records, monitoring integrations, rollback history, and audit events
-- Governance dashboards, evidence exports, and model inventory
+## Milestone 1 foundation
+- npm workspaces with React, TypeScript and Vite frontend
+- Express + TypeScript API with versioned health endpoint
+- MongoDB/Mongoose connection configuration
+- Zod environment validation, Helmet, explicit CORS and bounded JSON parsing
+- Consistent API not-found and error responses
+- Vitest + Supertest API tests
+- Dockerfiles, Docker Compose and GitHub Actions validation
+- Model inventory / governance dashboard shell with clearly labelled illustrative records
 
-## Engineering direction
-- React + TypeScript + Vite; Express + TypeScript; MongoDB/Mongoose
-- Tenant-scoped RBAC and least-privilege model/project access
-- Versioned evaluation definitions with traceable inputs, metrics, and limitations
-- Explicit approval state machine; artifact references rather than unsafe binary storage
+## Local development
+1. Install Node.js 22+ and Docker (optional).
+2. Copy .env.example to .env and adjust values.
+3. Start MongoDB locally, or run docker compose up --build.
+4. Run npm install.
+5. Run npm run dev to start the API and web development servers.
 
-## Milestone plan
-1. Monorepo foundation, CI, configuration, API conventions
-2. Identity, organizations, memberships, and RBAC
-3. Model registry, project ownership, versions, and lineage metadata
-4. Evaluation suites/runs, metrics, reproducibility, and evidence references
-5. Risk assessments, human approvals, incidents, and lifecycle governance
-6. Monitoring integrations, audit exports, security review, and hardening
+API health: http://localhost:4000/api/v1/health  
+Web: http://localhost:5173
 
-## Boundaries
-No model execution, safety certification, regulatory compliance guarantee, or autonomous deployment is implied by registry metadata. Evaluation metrics require context and must not be treated as universal guarantees.
+## Validation
+- npm run typecheck
+- npm test
+- npm run build
+
+## Scope and safety boundaries
+This milestone establishes the application foundation only. Dashboard figures and model rows are fictional sample data. There is no authentication, organization membership, tenant isolation, model artifact storage, model execution, evaluation engine, risk scoring, approval workflow, drift detection or monitoring integration yet. Do not use this demo shell to make operational model release or safety decisions.
+
+Model metadata, evaluation metrics and risk labels require documented context and human interpretation. This project does not provide regulatory compliance, safety certification or production-readiness guarantees.
