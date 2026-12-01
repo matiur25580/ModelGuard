@@ -2,34 +2,28 @@
 
 **Enterprise AI Model Governance & Lifecycle Workspace**
 
-ModelGuard provides a foundation for teams that need a traceable inventory and governance workflow for machine-learning models, evaluations, risk reviews and operational monitoring.
+## Milestone 1 — Foundation
+React + TypeScript + Vite, Express + TypeScript, MongoDB/Mongoose, Zod configuration, Helmet, explicit CORS, bounded JSON, API tests, Docker and GitHub Actions CI.
 
-## Milestone 1 foundation
-- npm workspaces with React, TypeScript and Vite frontend
-- Express + TypeScript API with versioned health endpoint
-- MongoDB/Mongoose connection configuration
-- Zod environment validation, Helmet, explicit CORS and bounded JSON parsing
-- Consistent API not-found and error responses
-- Vitest + Supertest API tests
-- Dockerfiles, Docker Compose and GitHub Actions validation
-- Model inventory / governance dashboard shell with clearly labelled illustrative records
+## Milestone 2 — Identity & tenant access
+- Individual registration/login, bcrypt password hashes and short-lived HS256 JWT access tokens with issuer/audience/expiry validation.
+- Opaque refresh tokens stored only as SHA-256 digests; HttpOnly cookie delivery, rotation, logout and replay-family revocation.
+- Organization, membership, refresh-session and model-grant schemas with supporting indexes.
+- Server-derived organization membership and centralized role/permission middleware.
+- Organization/member administration with owner safeguards.
+- React session bootstrap, protected workspace and organization chooser.
 
 ## Local development
-1. Install Node.js 22+ and Docker (optional).
-2. Copy .env.example to .env and adjust values.
-3. Start MongoDB locally, or run docker compose up --build.
-4. Run npm install.
-5. Run npm run dev to start the API and web development servers.
+1. Use Node.js 22+ and MongoDB (or Docker Compose).
+2. Copy .env.example to .env and set a unique JWT_SECRET.
+3. Run npm install, then npm run dev.
 
 API health: http://localhost:4000/api/v1/health  
 Web: http://localhost:5173
 
-## Validation
-- npm run typecheck
-- npm test
-- npm run build
+Validation: npm run typecheck, npm test, npm run build.
 
-## Scope and safety boundaries
-This milestone establishes the application foundation only. Dashboard figures and model rows are fictional sample data. There is no authentication, organization membership, tenant isolation, model artifact storage, model execution, evaluation engine, risk scoring, approval workflow, drift detection or monitoring integration yet. Do not use this demo shell to make operational model release or safety decisions.
+## Scope and safety
+Dashboard records remain fictional. This milestone does not implement a model registry, artifact storage, model execution, evaluation engine, risk scoring, approval workflow, drift detection, monitoring integration, email invitations, SSO, MFA or regulatory certification. ModelGrant and separation-of-duties checks are authorization foundations only; no model-release decisions are performed. Do not use this milestone for operational model-release or safety decisions.
 
-Model metadata, evaluation metrics and risk labels require documented context and human interpretation. This project does not provide regulatory compliance, safety certification or production-readiness guarantees.
+This is not a compliance certification or a claim of production readiness. Configure TLS, secret management, monitoring, backup/restore, security review and operational controls before production use.
