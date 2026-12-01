@@ -1,0 +1,1 @@
+import type mongoose from "mongoose";import type {OrganizationRole} from "../models/Membership.js";declare global{namespace Express{interface Request{authUser?:{_id:mongoose.Types.ObjectId;name:string;email:string};membership?:{_id:mongoose.Types.ObjectId;organization:mongoose.Types.ObjectId;user:mongoose.Types.ObjectId;role:OrganizationRole;status:string};}}}export {};
