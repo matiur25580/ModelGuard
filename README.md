@@ -58,6 +58,17 @@ React + TypeScript + Vite, Express + TypeScript, MongoDB/Mongoose, Zod configura
 - Append-only actor-attributed incident events and audit records; conditional status updates prevent stale concurrent transitions.
 - Human-managed workflow only; no automated remediation or rollback.
 
+## Milestone 10 — Incident corrective actions & independent verification
+
+- Create tenant-scoped corrective actions against non-closed incidents, with priority, active organization assignee and due date.
+- Assigned action owners start and submit work with a required completion summary and optional evidence-reference metadata.
+- Independent organization members verify or request rework; the assignee and incident reporter are excluded from verification.
+- Rework is explicit, verified/cancelled states are terminal, and closed incidents reject new actions.
+- Append-only actor-attributed action events and model audit records preserve the remediation history.
+- React incident workspace supports assignment, execution, evidence references and independent review.
+
+See [Milestone 10 documentation](docs/milestone-10-incident-corrective-actions.md). This is a human-managed governance workflow only; no automated remediation, deployment, rollback, file upload or compliance certification is claimed.
+
 ## Local development
 1. Use Node.js 22+ and MongoDB (or Docker Compose).
 2. Copy .env.example to .env and set a unique JWT_SECRET.
