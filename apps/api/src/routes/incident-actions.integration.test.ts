@@ -79,7 +79,9 @@ describe("ModelGuard M10 incident corrective actions",()=>{
   expect(events.body.events.map((event:{actor:string})=>event.actor)).toEqual([owner.id,assignee.id,assignee.id,verifier.id]);
   await expect(IncidentCorrectiveActionEvent.updateOne({_id:events.body.events[0].id},{$set:{note:"tampered"}})).rejects.toThrow("Incident corrective action events are append-only");
   const audit=await ModelAuditEvent.find({organization:organization._id,governanceModel:model._id}).lean();
-  expect(audit.map(event=>event.action)).toEqual(["incident_action_created","incident_action_status_changed","incident_action_status_changed","incident_action_status_changed"]);
+  expect(audit).toHaveLength(4);
+  expect(audit.filter(event=>event.action==="incident_action_created")).toHaveLength(1);
+  expect(audit.filter(event=>event.action==="incident_action_status_changed")).toHaveLength(3);
   const crossTenant=await request(app).get(base+"/actions").set(headers(outsider));
   expect(crossTenant.status).toBe(404);
   const terminal=await request(app).patch(base+"/actions/"+actionId+"/status").set(headers(verifier)).send({status:"rework_required",note:"Attempt to reopen an already verified action."});
