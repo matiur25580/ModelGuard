@@ -1,15 +1,15 @@
 import {afterAll,beforeAll,beforeEach,describe,expect,it} from "vitest";
 import mongoose from "mongoose";
 import request from "supertest";
-import {createApp} from "../src/app.js";
-import {UserModel} from "../src/models/User.js";
-import {OrganizationModel} from "../src/models/Organization.js";
-import {MembershipModel} from "../src/models/Membership.js";
-import {GovernanceModel} from "../src/models/GovernanceModel.js";
-import {ModelIncident} from "../src/models/Operations.js";
-import {ModelAuditEvent} from "../src/models/ModelAuditEvent.js";
-import {IncidentCorrectiveAction,IncidentCorrectiveActionEvent} from "../src/models/IncidentActions.js";
-import {createAccessToken} from "../src/services/tokens.js";
+import {createApp} from "../app.js";
+import {UserModel} from "../models/User.js";
+import {OrganizationModel} from "../models/Organization.js";
+import {MembershipModel} from "../models/Membership.js";
+import {GovernanceModel} from "../models/GovernanceModel.js";
+import {ModelIncident} from "../models/Operations.js";
+import {ModelAuditEvent} from "../models/ModelAuditEvent.js";
+import {IncidentCorrectiveAction,IncidentCorrectiveActionEvent} from "../models/IncidentActions.js";
+import {createAccessToken} from "../services/tokens.js";
 
 const app=createApp();
 type Actor={id:string;email:string;token:string;organizationId:string};
