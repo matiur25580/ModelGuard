@@ -47,6 +47,17 @@ React + TypeScript + Vite, Express + TypeScript, MongoDB/Mongoose, Zod configura
 - The server derives approved/rejected outcome and persists a check-by-check immutable decision snapshot and audit event.
 - This is a governance decision record only; it does not deploy, activate, or change model lifecycle status.
 
+## Milestone 8 — Monitoring and drift observations
+- Append-only, version-scoped operator observations for performance, drift, data quality, availability and safety.
+- Severity, source, timestamp, bounded numeric metrics and evidence-reference metadata.
+- Tenant-scoped history and audit events; no live telemetry connector or automated detector is claimed.
+
+## Milestone 9 — Incident lifecycle and history
+- Tenant-scoped incidents with severity, category, source, detected time and impact summary.
+- Validated open → investigating → mitigated → closed lifecycle; mitigated may return to investigating and closed is terminal.
+- Append-only actor-attributed incident events and audit records; conditional status updates prevent stale concurrent transitions.
+- Human-managed workflow only; no automated remediation or rollback.
+
 ## Local development
 1. Use Node.js 22+ and MongoDB (or Docker Compose).
 2. Copy .env.example to .env and set a unique JWT_SECRET.
