@@ -6,6 +6,9 @@ import {authenticate,requireOrganizationMembership,requirePermission} from "../m
 import {GovernanceModel} from "../models/GovernanceModel.js";
 import {ModelVersion} from "../models/ModelVersion.js";
 import {ModelAuditEvent} from "../models/ModelAuditEvent.js";
+import {MembershipModel} from "../models/Membership.js";
+import {UserModel} from "../models/User.js";
+import {IncidentCorrectiveAction,IncidentCorrectiveActionEvent,INCIDENT_ACTION_PRIORITIES} from "../models/IncidentActions.js";
 import {MonitoringObservation,ModelIncident,ModelIncidentEvent,OBSERVATION_TYPES,OBSERVATION_SEVERITIES,INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,INCIDENT_STATUSES} from "../models/Operations.js";
 export const operationsRouter=Router();
 operationsRouter.use(authenticate);
@@ -23,3 +26,69 @@ operationsRouter.post("/:organizationId/models/:modelId/incidents",requirePermis
 operationsRouter.get("/:organizationId/models/:modelId/incidents",requirePermission("models:read"),asyncHandler(async(req,res)=>{assertOrg(req);if(!mongoose.isValidObjectId(req.params.modelId))throw new HttpError(404,"MODEL_NOT_FOUND","The model was not found.");const model=await GovernanceModel.findOne({_id:req.params.modelId,organization:orgId(req)}).select("_id");if(!model)throw new HttpError(404,"MODEL_NOT_FOUND","The model was not found.");const q=pageInput.parse(req.query);const filter:Record<string,unknown>={organization:orgId(req),governanceModel:model._id};if(typeof req.query.status==="string"&&INCIDENT_STATUSES.includes(req.query.status as typeof INCIDENT_STATUSES[number]))filter.status=req.query.status;const [items,total]=await Promise.all([ModelIncident.find(filter).sort({updatedAt:-1}).skip((q.page-1)*q.limit).limit(q.limit).lean(),ModelIncident.countDocuments(filter)]);res.json({incidents:items.map(x=>({...x,id:String(x._id),organization:undefined,governanceModel:undefined,observationId:x.observation?String(x.observation):undefined,reportedBy:String(x.reportedBy)})),page:q.page,limit:q.limit,total,pages:Math.ceil(total/q.limit)});}));
 operationsRouter.patch("/:organizationId/models/:modelId/incidents/:incidentId/status",requirePermission("incidents:manage"),asyncHandler(async(req,res)=>{assertOrg(req);if(!mongoose.isValidObjectId(req.params.modelId)||!mongoose.isValidObjectId(req.params.incidentId))throw new HttpError(404,"INCIDENT_NOT_FOUND","The incident was not found.");const input=statusInput.parse(req.body);const incident=await ModelIncident.findOne({_id:req.params.incidentId,organization:orgId(req),governanceModel:req.params.modelId});if(!incident)throw new HttpError(404,"INCIDENT_NOT_FOUND","The incident was not found.");if(!transitions[incident.status].includes(input.status))throw new HttpError(409,"INVALID_INCIDENT_TRANSITION","The requested incident status transition is not allowed.");if(input.status==="closed"&&!input.resolutionSummary)throw new HttpError(400,"RESOLUTION_REQUIRED","A resolution summary is required to close an incident.");const update:Record<string,unknown>={status:input.status};if(input.status==="closed")update.resolutionSummary=input.resolutionSummary;const changed=await ModelIncident.findOneAndUpdate({_id:incident._id,organization:orgId(req),governanceModel:incident.governanceModel,status:incident.status},{$set:update},{new:true,runValidators:true});if(!changed)throw new HttpError(409,"INCIDENT_CHANGED","The incident changed concurrently. Reload and retry.");await ModelIncidentEvent.create({organization:orgId(req),governanceModel:incident.governanceModel,incident:incident._id,action:"status_changed",fromStatus:incident.status,toStatus:input.status,note:input.note,actor:req.authUser!._id});await ModelAuditEvent.create({organization:orgId(req),governanceModel:incident.governanceModel,action:"incident_status_changed",actor:req.authUser!._id,summary:"Incident status changed to "+input.status});res.json({incident:{id:String(changed._id),status:changed.status,resolutionSummary:changed.resolutionSummary,updatedAt:changed.updatedAt}});}));
 operationsRouter.get("/:organizationId/models/:modelId/incidents/:incidentId/events",requirePermission("models:read"),asyncHandler(async(req,res)=>{assertOrg(req);if(!mongoose.isValidObjectId(req.params.modelId)||!mongoose.isValidObjectId(req.params.incidentId))throw new HttpError(404,"INCIDENT_NOT_FOUND","The incident was not found.");const incident=await ModelIncident.findOne({_id:req.params.incidentId,organization:orgId(req),governanceModel:req.params.modelId}).select("_id");if(!incident)throw new HttpError(404,"INCIDENT_NOT_FOUND","The incident was not found.");const events=await ModelIncidentEvent.find({organization:orgId(req),incident:incident._id}).sort({occurredAt:1}).lean();res.json({events:events.map(x=>({...x,id:String(x._id),organization:undefined,governanceModel:undefined,incident:undefined,actor:String(x.actor)}))});}));
+
+
+const correctiveActionCreateInput=z.object({title:z.string().trim().min(4).max(160),description:z.string().trim().min(20).max(2000),priority:z.enum(INCIDENT_ACTION_PRIORITIES),assigneeEmail:z.string().trim().email().max(254),dueAt:z.coerce.date().refine(value=>value.getTime()>Date.now(),"Due date must be in the future.")});
+const correctiveActionTransitionInput=z.object({status:z.enum(["in_progress","submitted_for_verification","verified","rework_required","cancelled"]),note:z.string().trim().min(3).max(1200),completionSummary:z.string().trim().min(20).max(2000).optional(),evidenceReference:z.string().trim().max(500).optional()});
+const correctiveActionTransitions:Record<string,string[]>={planned:["in_progress","cancelled"],in_progress:["submitted_for_verification","cancelled"],submitted_for_verification:["verified","rework_required"],rework_required:["in_progress","cancelled"],verified:[],cancelled:[]};
+operationsRouter.post("/:organizationId/models/:modelId/incidents/:incidentId/actions",requirePermission("incidents:manage"),asyncHandler(async(req,res)=>{
+ assertOrg(req);
+ if(!mongoose.isValidObjectId(req.params.modelId)||!mongoose.isValidObjectId(req.params.incidentId))throw new HttpError(404,"INCIDENT_NOT_FOUND","The incident was not found.");
+ const input=correctiveActionCreateInput.parse(req.body);
+ const model=await GovernanceModel.findOne({_id:req.params.modelId,organization:orgId(req)}).select("_id");
+ if(!model)throw new HttpError(404,"MODEL_NOT_FOUND","The model was not found.");
+ const incident=await ModelIncident.findOne({_id:req.params.incidentId,organization:orgId(req),governanceModel:model._id}).select("_id status");
+ if(!incident)throw new HttpError(404,"INCIDENT_NOT_FOUND","The incident was not found.");
+ if(incident.status==="closed")throw new HttpError(409,"INCIDENT_CLOSED","Corrective actions cannot be added to a closed incident.");
+ const user=await UserModel.findOne({email:input.assigneeEmail.toLowerCase(),status:"active"}).select("_id");
+ if(!user)throw new HttpError(404,"ASSIGNEE_NOT_FOUND","An active account with this email was not found.");
+ const member=await MembershipModel.findOne({organization:orgId(req),user:user._id,status:"active"}).select("_id");
+ if(!member)throw new HttpError(404,"ASSIGNEE_NOT_FOUND","The assignee must be an active member of this organization.");
+ const action=await IncidentCorrectiveAction.create({organization:orgId(req),governanceModel:model._id,incident:incident._id,title:input.title,description:input.description,priority:input.priority,assignedTo:user._id,dueAt:input.dueAt,status:"planned",createdBy:req.authUser!._id});
+ await IncidentCorrectiveActionEvent.create({organization:orgId(req),governanceModel:model._id,incident:incident._id,action:action._id,eventType:"created",toStatus:"planned",note:"Corrective action created and assigned.",actor:req.authUser!._id});
+ await ModelAuditEvent.create({organization:orgId(req),governanceModel:model._id,action:"incident_action_created",actor:req.authUser!._id,summary:"Incident corrective action created: "+action.title});
+ res.status(201).json({action:{id:String(action._id),incidentId:String(action.incident),title:action.title,description:action.description,priority:action.priority,assignedTo:String(action.assignedTo),dueAt:action.dueAt,status:action.status,createdBy:String(action.createdBy),createdAt:action.createdAt}});
+}));
+operationsRouter.get("/:organizationId/models/:modelId/incidents/:incidentId/actions",requirePermission("models:read"),asyncHandler(async(req,res)=>{
+ assertOrg(req);
+ if(!mongoose.isValidObjectId(req.params.modelId)||!mongoose.isValidObjectId(req.params.incidentId))throw new HttpError(404,"INCIDENT_NOT_FOUND","The incident was not found.");
+ const incident=await ModelIncident.findOne({_id:req.params.incidentId,organization:orgId(req),governanceModel:req.params.modelId}).select("_id");
+ if(!incident)throw new HttpError(404,"INCIDENT_NOT_FOUND","The incident was not found.");
+ const q=pageInput.parse(req.query),filter={organization:orgId(req),governanceModel:req.params.modelId,incident:incident._id};
+ const [items,total]=await Promise.all([IncidentCorrectiveAction.find(filter).populate("assignedTo","name email").sort({dueAt:1,createdAt:-1}).skip((q.page-1)*q.limit).limit(q.limit).lean(),IncidentCorrectiveAction.countDocuments(filter)]);
+ res.json({actions:items.map(x=>({...x,id:String(x._id),organization:undefined,governanceModel:undefined,incidentId:String(x.incident),assignedTo:x.assignedTo,createdBy:String(x.createdBy)})),page:q.page,limit:q.limit,total,pages:Math.ceil(total/q.limit)});
+}));
+operationsRouter.patch("/:organizationId/models/:modelId/incidents/:incidentId/actions/:actionId/status",requirePermission("incidents:manage"),asyncHandler(async(req,res)=>{
+ assertOrg(req);
+ if(!mongoose.isValidObjectId(req.params.modelId)||!mongoose.isValidObjectId(req.params.incidentId)||!mongoose.isValidObjectId(req.params.actionId))throw new HttpError(404,"INCIDENT_ACTION_NOT_FOUND","The corrective action was not found.");
+ const input=correctiveActionTransitionInput.parse(req.body);
+ const action=await IncidentCorrectiveAction.findOne({_id:req.params.actionId,organization:orgId(req),governanceModel:req.params.modelId,incident:req.params.incidentId});
+ if(!action)throw new HttpError(404,"INCIDENT_ACTION_NOT_FOUND","The corrective action was not found.");
+ if(!correctiveActionTransitions[action.status].includes(input.status))throw new HttpError(409,"INVALID_CORRECTIVE_ACTION_TRANSITION","The requested corrective action transition is not allowed.");
+ const incident=await ModelIncident.findOne({_id:action.incident,organization:orgId(req),governanceModel:action.governanceModel}).select("reportedBy");
+ if(!incident)throw new HttpError(404,"INCIDENT_NOT_FOUND","The incident was not found.");
+ if((input.status==="in_progress"||input.status==="submitted_for_verification")&&!action.assignedTo.equals(req.authUser!._id))throw new HttpError(403,"ASSIGNEE_REQUIRED","Only the assigned action owner can start and submit this corrective action.");
+ if(input.status==="submitted_for_verification"&&!input.completionSummary)throw new HttpError(400,"COMPLETION_SUMMARY_REQUIRED","A completion summary of at least 20 characters is required.");
+ if(input.status==="verified"||input.status==="rework_required"){
+  if(action.assignedTo.equals(req.authUser!._id)||incident.reportedBy.equals(req.authUser!._id))throw new HttpError(403,"SEPARATION_OF_DUTIES","The action owner and incident reporter cannot verify or request rework on this action.");
+  if(input.note.trim().length<10)throw new HttpError(400,"VERIFICATION_NOTE_REQUIRED","An independent verification note of at least 10 characters is required.");
+ }
+ const now=new Date(),update:Record<string,unknown>={status:input.status};
+ if(input.status==="submitted_for_verification"){update.completionSummary=input.completionSummary;update.evidenceReference=input.evidenceReference;update.submittedAt=now;}
+ if(input.status==="verified"){update.verifiedBy=req.authUser!._id;update.verifiedAt=now;update.verificationNote=input.note;}
+ if(input.status==="rework_required")update.verificationNote=input.note;
+ const changed=await IncidentCorrectiveAction.findOneAndUpdate({_id:action._id,organization:orgId(req),status:action.status},{$set:update},{new:true,runValidators:true});
+ if(!changed)throw new HttpError(409,"INCIDENT_ACTION_CHANGED","The corrective action changed concurrently. Reload and retry.");
+ const eventType=input.status==="in_progress"?"started":input.status==="submitted_for_verification"?"submitted_for_verification":input.status==="verified"?"verified":input.status==="rework_required"?"rework_requested":"cancelled";
+ await IncidentCorrectiveActionEvent.create({organization:orgId(req),governanceModel:action.governanceModel,incident:action.incident,action:action._id,eventType,fromStatus:action.status,toStatus:input.status,note:input.note,actor:req.authUser!._id,occurredAt:now});
+ await ModelAuditEvent.create({organization:orgId(req),governanceModel:action.governanceModel,action:"incident_action_status_changed",actor:req.authUser!._id,summary:"Incident corrective action status changed to "+input.status});
+ res.json({action:{id:String(changed._id),status:changed.status,completionSummary:changed.completionSummary,evidenceReference:changed.evidenceReference,submittedAt:changed.submittedAt,verifiedBy:changed.verifiedBy?String(changed.verifiedBy):undefined,verifiedAt:changed.verifiedAt,verificationNote:changed.verificationNote,updatedAt:changed.updatedAt}});
+}));
+operationsRouter.get("/:organizationId/models/:modelId/incidents/:incidentId/actions/:actionId/events",requirePermission("models:read"),asyncHandler(async(req,res)=>{
+ assertOrg(req);
+ if(!mongoose.isValidObjectId(req.params.modelId)||!mongoose.isValidObjectId(req.params.incidentId)||!mongoose.isValidObjectId(req.params.actionId))throw new HttpError(404,"INCIDENT_ACTION_NOT_FOUND","The corrective action was not found.");
+ const action=await IncidentCorrectiveAction.findOne({_id:req.params.actionId,organization:orgId(req),governanceModel:req.params.modelId,incident:req.params.incidentId}).select("_id");
+ if(!action)throw new HttpError(404,"INCIDENT_ACTION_NOT_FOUND","The corrective action was not found.");
+ const events=await IncidentCorrectiveActionEvent.find({organization:orgId(req),action:action._id}).sort({occurredAt:1}).lean();
+ res.json({events:events.map(x=>({...x,id:String(x._id),organization:undefined,governanceModel:undefined,incident:undefined,action:undefined,actor:String(x.actor)}))});
+}));
