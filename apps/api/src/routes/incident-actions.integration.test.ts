@@ -45,6 +45,8 @@ describe("ModelGuard M10 incident corrective actions",()=>{
   const model=await GovernanceModel.create({organization:organization._id,name:"Payment Risk Model",key:"payment-risk",businessPurpose:"Prioritize suspicious payment activity for human review.",modelType:"classification",owner:ownerUser._id,status:"active",createdBy:ownerUser._id,updatedBy:ownerUser._id});
   const incident=await ModelIncident.create({organization:organization._id,governanceModel:model._id,category:"drift",severity:"high",status:"investigating",title:"Feature distribution drift",description:"A monitored feature distribution moved beyond the documented review threshold.",impactSummary:"Prediction quality may be affected until the model team completes review.",source:"manual-review",detectedAt:new Date(),reportedBy:ownerUser._id});
   const base=root(owner,String(model._id),String(incident._id));
+  const pastDue=await request(app).post(base+"/actions").set(headers(owner)).send({title:"Review overdue feature pipeline",description:"A corrective action must have a due date that is still in the future.",priority:"medium",assigneeEmail:assignee.email,dueAt:new Date(Date.now()-86400000).toISOString()});
+  expect(pastDue.status).toBe(400);
   const created=await request(app).post(base+"/actions").set(headers(owner)).send({title:"Review feature pipeline",description:"Reconcile the training and serving feature distributions and document the source of drift.",priority:"high",assigneeEmail:assignee.email,dueAt:new Date(Date.now()+7*86400000).toISOString()});
   expect(created.status).toBe(201);
   const actionId=created.body.action.id;
