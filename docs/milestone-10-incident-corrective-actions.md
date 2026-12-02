@@ -1,40 +1,44 @@
 # Milestone 10 — Incident Corrective Actions & Independent Verification
 
 ## Purpose
-Turn incident follow-up into a controlled, auditable remediation workflow without claiming automated remediation or model rollback.
 
-## Corrective action record
-Each action is linked to one incident, model and tenant and captures:
-- title, bounded description and priority;
-- active organization member assignee resolved by account email;
-- due date and creator;
-- completion summary and optional evidence-reference metadata;
-- status and independent verification metadata.
+Turn incident records into an accountable, auditable remediation workflow. Corrective actions are linked to a tenant-scoped model incident and must be assigned, completed and independently verified by authorized organization members.
 
-The action's identity, scope, title, description, priority, assignee, due date and creator are immutable after creation.
+## Data model
 
-## Lifecycle
+- `IncidentCorrectiveAction` stores organization, model, incident, immutable title/description/priority/assignee/due date/creator, lifecycle status, completion summary, evidence reference and verification metadata.
+- `IncidentCorrectiveActionEvent` stores append-only actor-attributed lifecycle events with prior/next status and timestamp.
+- Compound indexes support organization/model/incident/status/due-date lists, assignee work queues and chronological event history.
+- Model audit events record creation and every status transition.
+
+## Workflow
+
 `planned → in_progress → submitted_for_verification → verified`
 
-- Planned actions may be cancelled.
-- The assigned action owner alone may start and submit work for verification.
-- Submission requires a completion summary of at least 20 characters; an evidence reference may be supplied as metadata.
-- An independent organization member must verify or request rework.
-- The assignee and original incident reporter cannot verify or request rework.
-- Rework follows `rework_required → in_progress → submitted_for_verification`.
-- Verified and cancelled are terminal states.
-- Closed incidents cannot receive new corrective actions.
+A verifier may instead request `rework_required`, after which the assigned owner resumes work and submits again. `cancelled` and `verified` are terminal.
 
-## Audit and tenant boundaries
-- All reads and writes are organization/model/incident scoped using authenticated membership.
-- Assignees must be active users with active membership in the same organization.
-- Conditional status updates prevent stale concurrent transitions.
-- Corrective action events are append-only and actor-attributed.
-- Model audit events record action creation and status transitions.
-- The API returns bounded, paginated action lists and a per-action event history.
+- Only active organization members can be assigned.
+- Only the assigned action owner can start or submit work.
+- Submission requires a completion summary; evidence is recorded as a bounded reference string, not uploaded content.
+- The assigned owner and incident reporter cannot verify or request rework.
+- Verification and rework decisions require a substantive note.
+- New actions cannot be added to closed incidents.
+- Conditional status updates reject concurrent stale transitions.
+- Every read and write is scoped by the authenticated organization membership; client-supplied organization identifiers are not trusted.
 
-## Explicit boundaries
-Evidence references are metadata only; no file upload, dereference or download is provided. The workflow does not execute code, deploy models, roll back releases, modify model versions or certify compliance. Completion and verification are human-entered governance records.
+## API
 
-## Validation
-MongoDB integration tests cover tenant isolation, active member assignment, assignee-only execution, required completion summary, separation of duties, rework, independent verification, terminal-state enforcement, immutable event history and audit records.
+Under `/api/v1/organizations/:organizationId/models/:modelId/incidents/:incidentId`:
+
+- `POST /actions` — create and assign an action.
+- `GET /actions` — paginated action register.
+- `PATCH /actions/:actionId/status` — execute, submit, verify, request rework or cancel, subject to transition and separation-of-duties rules.
+- `GET /actions/:actionId/events` — append-only action history.
+
+## UI
+
+The incident workspace includes a corrective-action register with assignment, due date, priority, work status, completion summary, evidence reference and independent verification/rework controls.
+
+## Boundaries
+
+This milestone is a human-managed governance record. It does not execute remediation, alter model artifacts, deploy or roll back models, perform file uploads, verify external evidence, detect incidents automatically, or provide regulatory/compliance certification. Production use still requires independent security review, operational controls, backup/restore, monitoring, secret management and deployment-specific hardening.
