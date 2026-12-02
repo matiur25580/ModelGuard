@@ -110,7 +110,7 @@ describe("ModelGuard M10 incident corrective actions",()=>{
   await request(app).patch(base+"/actions/"+id+"/status").set(headers(assignee)).send({status:"in_progress",note:"Addressing the requested validation gap."}).expect(200);
   await request(app).patch(base+"/actions/"+id+"/status").set(headers(assignee)).send({status:"submitted_for_verification",note:"Resubmitting the corrected action for review.",completionSummary:"Added the null-value boundary case, reran synthetic validation and documented the updated results."}).expect(200);
   await request(app).patch(base+"/actions/"+id+"/status").set(headers(verifier)).send({status:"verified",note:"Independent review confirms the additional boundary evidence."}).expect(200);
-  const final=await IncidentCorrectiveAction.findById(id).lean();
+  const final=await IncidentCorrectiveAction.findOne({_id:id}).lean();
   expect(final?.status).toBe("verified");
  });
 });
