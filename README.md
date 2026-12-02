@@ -44,6 +44,6 @@ Web: http://localhost:5173
 Validation: npm run typecheck, npm test, npm run build.
 
 ## Scope and safety
-Evaluation and report references are metadata only; no artifact/report download, model execution, evaluation engine, automated fairness/security testing, drift detection, release approval, monitoring integration, or regulatory certification is implemented. Risk assessments are structured reviewer records, not a validated risk methodology or authorization to release a model. Metrics and evidence are not independently verified. Do not use this system as the sole basis for operational, safety, legal, or regulatory decisions.
+Evaluation and report references are metadata only; no artifact/report download, model execution, benchmark engine, automated fairness/security testing, drift detection, release approval, monitoring integration, or regulatory certification is implemented. Risk bands are a transparent register calculation, not a validated risk methodology. Metrics and evidence are user-supplied and not independently verified. Risk assessments are structured reviewer records, not a validated risk methodology or authorization to release a model. Metrics and evidence are not independently verified. Do not use this system as the sole basis for operational, safety, legal, or regulatory decisions.
 
 This is not a compliance certification or a claim of production readiness. Configure TLS, secret management, monitoring, backup/restore, security review and operational controls before production use.
