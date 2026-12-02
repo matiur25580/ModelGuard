@@ -13,7 +13,27 @@ React + TypeScript + Vite, Express + TypeScript, MongoDB/Mongoose, Zod configura
 - Organization/member administration with owner safeguards.
 - React session bootstrap, protected workspace and organization chooser.
 
-## Milestone 3 — Model registry & version lineage\n- Tenant-scoped model registry with unique model keys, business purpose, model type, owner and lifecycle status.\n- Immutable version metadata with artifact digest, training-data reference, source-control commit and parent-version lineage.\n- Tenant-scoped model search, filtering, pagination, detail, version history and audit trail.\n- Active organization membership and explicit model/audit permissions on every endpoint.\n- Append-only version and audit records; archived models reject new versions.\n\nSee [Milestone 3 implementation notes](docs/milestone-3-model-registry-lineage.md).\n\n## Local development
+## Milestone 3 — Model registry & version lineage
+- Tenant-scoped model registry with unique model keys, business purpose, model type, owner and lifecycle status.
+- Immutable version metadata with artifact digest, training-data reference, source-control commit and parent-version lineage.
+- Tenant-scoped model search, filtering, pagination, detail, version history and audit trail.
+- Active organization membership and explicit model/audit permissions on every endpoint.
+- Append-only version and audit records; archived models reject new versions.
+
+## Milestone 4 — Evaluation evidence registry
+- Append-only evaluation evidence linked to a model and a version in the same tenant.
+- Records evaluation type, dataset reference, environment, evaluator, methodology, bounded numeric metrics, optional report reference and SHA-256 evidence digest.
+- Tenant-scoped paginated history and model audit events.
+- Evidence is supplied by an authorized user; the API does not execute models or verify external reports.
+
+## Milestone 5 — Independent risk assessment
+- Risk reviewer records category, likelihood and impact on a documented 1–5 scale.
+- Transparent deterministic score = likelihood × impact; bands: low (1–4), moderate (5–9), high (10–16), critical (17–25).
+- Control-state register, rationale, reviewer decision and required review notes are immutable.
+- Separation of duties blocks the model owner and evaluation submitter from reviewing that evaluation.
+- Tenant-scoped history and append-only audit events.
+
+## Local development
 1. Use Node.js 22+ and MongoDB (or Docker Compose).
 2. Copy .env.example to .env and set a unique JWT_SECRET.
 3. Run npm install, then npm run dev.
@@ -24,6 +44,6 @@ Web: http://localhost:5173
 Validation: npm run typecheck, npm test, npm run build.
 
 ## Scope and safety
-Dashboard records remain fictional. This milestone does not implement artifact storage or execution, evaluation engine, risk scoring, approval workflow, drift detection, monitoring integration, email invitations, SSO, MFA or regulatory certification. ModelGrant and separation-of-duties checks are authorization foundations only; no model-release decisions are performed. Do not use this milestone for operational model-release or safety decisions.
+Evaluation and report references are metadata only; no artifact/report download, model execution, evaluation engine, automated fairness/security testing, drift detection, release approval, monitoring integration, or regulatory certification is implemented. Risk assessments are structured reviewer records, not a validated risk methodology or authorization to release a model. Metrics and evidence are not independently verified. Do not use this system as the sole basis for operational, safety, legal, or regulatory decisions.
 
 This is not a compliance certification or a claim of production readiness. Configure TLS, secret management, monitoring, backup/restore, security review and operational controls before production use.
