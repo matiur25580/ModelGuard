@@ -28,7 +28,7 @@ operationsRouter.patch("/:organizationId/models/:modelId/incidents/:incidentId/s
 operationsRouter.get("/:organizationId/models/:modelId/incidents/:incidentId/events",requirePermission("models:read"),asyncHandler(async(req,res)=>{assertOrg(req);if(!mongoose.isValidObjectId(req.params.modelId)||!mongoose.isValidObjectId(req.params.incidentId))throw new HttpError(404,"INCIDENT_NOT_FOUND","The incident was not found.");const incident=await ModelIncident.findOne({_id:req.params.incidentId,organization:orgId(req),governanceModel:req.params.modelId}).select("_id");if(!incident)throw new HttpError(404,"INCIDENT_NOT_FOUND","The incident was not found.");const events=await ModelIncidentEvent.find({organization:orgId(req),incident:incident._id}).sort({occurredAt:1}).lean();res.json({events:events.map(x=>({...x,id:String(x._id),organization:undefined,governanceModel:undefined,incident:undefined,actor:String(x.actor)}))});}));
 
 
-const correctiveActionCreateInput=z.object({title:z.string().trim().min(4).max(160),description:z.string().trim().min(20).max(2000),priority:z.enum(INCIDENT_ACTION_PRIORITIES),assignedTo:z.string().refine(mongoose.isValidObjectId),dueAt:z.coerce.date()});
+const correctiveActionCreateInput=z.object({title:z.string().trim().min(4).max(160),description:z.string().trim().min(20).max(2000),priority:z.enum(INCIDENT_ACTION_PRIORITIES),assigneeEmail:z.string().trim().email().max(254),dueAt:z.coerce.date()});
 const correctiveActionTransitionInput=z.object({status:z.enum(["in_progress","submitted_for_verification","verified","rework_required","cancelled"]),note:z.string().trim().min(3).max(1200),completionSummary:z.string().trim().min(20).max(2000).optional(),evidenceReference:z.string().trim().max(500).optional()});
 const correctiveActionTransitions:Record<string,string[]>={planned:["in_progress","cancelled"],in_progress:["submitted_for_verification","cancelled"],submitted_for_verification:["verified","rework_required"],rework_required:["in_progress","cancelled"],verified:[],cancelled:[]};
 operationsRouter.post("/:organizationId/models/:modelId/incidents/:incidentId/actions",requirePermission("incidents:manage"),asyncHandler(async(req,res)=>{
@@ -40,12 +40,11 @@ operationsRouter.post("/:organizationId/models/:modelId/incidents/:incidentId/ac
  const incident=await ModelIncident.findOne({_id:req.params.incidentId,organization:orgId(req),governanceModel:model._id}).select("_id status");
  if(!incident)throw new HttpError(404,"INCIDENT_NOT_FOUND","The incident was not found.");
  if(incident.status==="closed")throw new HttpError(409,"INCIDENT_CLOSED","Corrective actions cannot be added to a closed incident.");
- const [member,user]=await Promise.all([
-  MembershipModel.findOne({organization:orgId(req),user:input.assignedTo,status:"active"}).select("_id"),
-  UserModel.findOne({_id:input.assignedTo,status:"active"}).select("_id")
- ]);
- if(!member||!user)throw new HttpError(404,"ASSIGNEE_NOT_FOUND","The assignee must be an active member of this organization.");
- const action=await IncidentCorrectiveAction.create({organization:orgId(req),governanceModel:model._id,incident:incident._id,title:input.title,description:input.description,priority:input.priority,assignedTo:input.assignedTo,dueAt:input.dueAt,status:"planned",createdBy:req.authUser!._id});
+ const user=await UserModel.findOne({email:input.assigneeEmail.toLowerCase(),status:"active"}).select("_id");
+ if(!user)throw new HttpError(404,"ASSIGNEE_NOT_FOUND","An active account with this email was not found.");
+ const member=await MembershipModel.findOne({organization:orgId(req),user:user._id,status:"active"}).select("_id");
+ if(!member)throw new HttpError(404,"ASSIGNEE_NOT_FOUND","The assignee must be an active member of this organization.");
+ const action=await IncidentCorrectiveAction.create({organization:orgId(req),governanceModel:model._id,incident:incident._id,title:input.title,description:input.description,priority:input.priority,assignedTo:user._id,dueAt:input.dueAt,status:"planned",createdBy:req.authUser!._id});
  await IncidentCorrectiveActionEvent.create({organization:orgId(req),governanceModel:model._id,incident:incident._id,action:action._id,eventType:"created",toStatus:"planned",note:"Corrective action created and assigned.",actor:req.authUser!._id});
  await ModelAuditEvent.create({organization:orgId(req),governanceModel:model._id,action:"incident_action_created",actor:req.authUser!._id,summary:"Incident corrective action created: "+action.title});
  res.status(201).json({action:{id:String(action._id),incidentId:String(action.incident),title:action.title,description:action.description,priority:action.priority,assignedTo:String(action.assignedTo),dueAt:action.dueAt,status:action.status,createdBy:String(action.createdBy),createdAt:action.createdAt}});
