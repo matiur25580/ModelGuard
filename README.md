@@ -33,6 +33,20 @@ React + TypeScript + Vite, Express + TypeScript, MongoDB/Mongoose, Zod configura
 - Separation of duties blocks the model owner and evaluation submitter from reviewing that evaluation.
 - Tenant-scoped history and append-only audit events.
 
+
+## Milestone 6 — Independent security & privacy review
+- Version- and evaluation-scoped security/privacy review records across access control, data protection, dependency security, adversarial resilience, logging/retention and third-party domains.
+- Reviewer-submitted findings include severity, treatment state, rationale and optional evidence reference.
+- Approved reviews cannot contain open findings; review records are immutable and actor-attributed.
+- Model owner and evaluation submitter cannot perform the review.
+
+## Milestone 7 — Deterministic release readiness gate
+- Independent release decision snapshots bind one model version, evaluation, security review and all risk assessments for that evaluation.
+- Approval requires a non-archived model, an approved security review with no open findings, and at least one accepted low/moderate risk assessment.
+- The approver must differ from the model owner, evaluation submitter, security reviewer and every risk reviewer.
+- The server derives approved/rejected outcome and persists a check-by-check immutable decision snapshot and audit event.
+- This is a governance decision record only; it does not deploy, activate, or change model lifecycle status.
+
 ## Local development
 1. Use Node.js 22+ and MongoDB (or Docker Compose).
 2. Copy .env.example to .env and set a unique JWT_SECRET.
