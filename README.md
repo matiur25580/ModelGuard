@@ -83,3 +83,43 @@ Validation: npm run typecheck, npm test, npm run build.
 Evaluation and report references are metadata only; no artifact/report download, model execution, evaluation engine, automated fairness/security testing, drift detection, release approval, monitoring integration, or regulatory certification is implemented. Risk assessments are structured reviewer records, not a validated risk methodology or authorization to release a model. Metrics and evidence are not independently verified. Do not use this system as the sole basis for operational, safety, legal, or regulatory decisions.
 
 This is not a compliance certification or a claim of production readiness. Configure TLS, secret management, monitoring, backup/restore, security review and operational controls before production use.
+
+
+---
+
+## Product brief and intended users
+ModelGuard supports AI platform teams, model owners, risk reviewers, security/privacy reviewers, governance committees and auditors managing model lifecycle evidence and release-governance records.
+
+## Enterprise capability map
+- Tenant-scoped model registry and immutable version lineage.
+- Evaluation evidence references and structured independent risk assessment.
+- Security/privacy review with findings and treatment status.
+- Deterministic release-readiness snapshots with separation of duties.
+- Operator-entered monitoring observations and incident lifecycle history.
+
+## Architecture and quality
+React/TypeScript/Vite, Express/TypeScript, MongoDB/Mongoose and Zod validation. Preserve version/evaluation references and immutable reviewer decisions. Run `npm run typecheck`, `npm test` and `npm run build`; inspect CI independently.
+
+## AI governance and safety boundaries
+Evidence and metrics are user-supplied unless a verified integration is explicitly implemented. Risk scores are structured reviewer records, not validated universal risk measures. Monitoring observations do not imply automated drift detection. Release-readiness records do not deploy or activate a model. Do not use the system as the sole basis for safety, legal, employment or regulatory decisions; complete independent security, privacy and domain review.
+
+## Illustrative dashboard gallery
+The following 12 vertically arranged panels are **illustrative dashboard mockups** with fictional model names and metrics, not production screenshots or outputs from a running model evaluation engine.
+
+![ModelGuard twelve illustrative dashboard screens](docs/assets/dashboard-gallery.svg)
+
+1. **AI governance overview** — Model portfolio, ownership and review attention.
+2. **Model registry** — Business purpose, model type, lifecycle and owner.
+3. **Version lineage explorer** — Immutable version metadata and artifact provenance.
+4. **Evaluation evidence register** — Evaluation method, dataset reference and reported metrics.
+5. **Risk assessment workspace** — Likelihood, impact, control state and reviewer rationale.
+6. **Security and privacy review** — Independent security/privacy findings and treatment.
+7. **Release readiness gate** — Version-bound decision snapshots and approval conditions.
+8. **Monitoring observations** — Operator-entered performance and availability observations.
+9. **Drift and quality signals** — Recorded drift/data-quality signals, not automated detection.
+10. **Incident lifecycle** — Incident severity, investigation and mitigation history.
+11. **Governance decision history** — Transparent governance decisions and evidence references.
+12. **Audit and access control** — Tenant boundaries, role permissions and append-only events.
+
+## Roadmap and production readiness
+Existing milestone sections remain the implementation source of truth. Future candidates include artifact verification/storage, evaluation-engine integrations, automated monitoring adapters, incident notification, policy-as-code, model cards/export, observability and independent AI governance validation. These are not claimed as delivered.
