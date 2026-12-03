@@ -87,6 +87,17 @@ This is not a compliance certification or a claim of production readiness. Confi
 
 ---
 
+## Milestone 12 — Corrective-action effectiveness portfolio oversight
+
+**Implemented on `main`** and documented in [`docs/milestone-12-portfolio-oversight.md`](docs/milestone-12-portfolio-oversight.md).
+
+- **Portfolio endpoint:** `GET /api/v1/organizations/:organizationId/models/:modelId/effectiveness-oversight`
+- **Oversight:** Groups immutable human-entered effectiveness review outcomes and counts verified corrective actions that are still awaiting an effectiveness review. The API verifies model ownership within the authenticated organization.
+- **Workspace:** The governance workspace displays effective, ineffective and inconclusive outcomes alongside verified actions awaiting review.
+- **Governance boundary:** Outcomes remain human-entered evidence. An ineffective result does not automatically block release, certify model safety or trigger rollback or deployment.
+
+The overview is derived from persisted tenant- or matter-scoped workflow records; it is an operational visibility feature, not an autonomous decision engine.
+
 ## Product brief and intended users
 ModelGuard supports AI platform teams, model owners, risk reviewers, security/privacy reviewers, governance committees and auditors managing model lifecycle evidence and release-governance records.
 
@@ -119,7 +130,7 @@ The following 12 vertically arranged panels are **illustrative dashboard mockups
 9. **Drift and quality signals** — Recorded drift/data-quality signals, not automated detection.
 10. **Incident lifecycle** — Incident severity, investigation and mitigation history.
 11. **Governance decision history** — Transparent governance decisions and evidence references.
-12. **Audit and access control** — Tenant boundaries, role permissions and append-only events.
+12. **M12 corrective-action effectiveness oversight** — Effectiveness outcomes and verified actions awaiting observation review.
 
 ## Roadmap and production readiness
 Existing milestone sections remain the implementation source of truth. Future candidates include artifact verification/storage, evaluation-engine integrations, automated monitoring adapters, incident notification, policy-as-code, model cards/export, observability and independent AI governance validation. These are not claimed as delivered.
