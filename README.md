@@ -114,23 +114,82 @@ React/TypeScript/Vite, Express/TypeScript, MongoDB/Mongoose and Zod validation. 
 ## AI governance and safety boundaries
 Evidence and metrics are user-supplied unless a verified integration is explicitly implemented. Risk scores are structured reviewer records, not validated universal risk measures. Monitoring observations do not imply automated drift detection. Release-readiness records do not deploy or activate a model. Do not use the system as the sole basis for safety, legal, employment or regulatory decisions; complete independent security, privacy and domain review.
 
-## Illustrative dashboard gallery
-The following 12 vertically arranged panels are **illustrative dashboard mockups** with fictional model names and metrics, not production screenshots or outputs from a running model evaluation engine.
+## Dashboard showcase — 12 illustrative screens
 
-![ModelGuard twelve illustrative dashboard screens](docs/assets/dashboard-gallery.svg)
+These panels are **illustrative interface concepts** with fictional records and synthetic metrics. They are not live production screenshots, verified measurements or evidence that every depicted interaction is deployed. Each screen is presented full-width in a single-column sequence.
 
-1. **AI governance overview** — Model portfolio, ownership and review attention.
-2. **Model registry** — Business purpose, model type, lifecycle and owner.
-3. **Version lineage explorer** — Immutable version metadata and artifact provenance.
-4. **Evaluation evidence register** — Evaluation method, dataset reference and reported metrics.
-5. **Risk assessment workspace** — Likelihood, impact, control state and reviewer rationale.
-6. **Security and privacy review** — Independent security/privacy findings and treatment.
-7. **Release readiness gate** — Version-bound decision snapshots and approval conditions.
-8. **Monitoring observations** — Operator-entered performance and availability observations.
-9. **Drift and quality signals** — Recorded drift/data-quality signals, not automated detection.
-10. **Incident lifecycle** — Incident severity, investigation and mitigation history.
-11. **Governance decision history** — Transparent governance decisions and evidence references.
-12. **M12 corrective-action effectiveness oversight** — Effectiveness outcomes and verified actions awaiting observation review.
+### 01 · AI governance overview
+
+![ModelGuard illustrative dashboard 01: AI governance overview](docs/assets/dashboard/01-ai-governance-overview.svg)
+
+Model portfolio, accountable owners and review attention.
+
+### 02 · Model registry
+
+![ModelGuard illustrative dashboard 02: Model registry](docs/assets/dashboard/02-model-registry.svg)
+
+Business purpose, model type, lifecycle state and ownership.
+
+### 03 · Version lineage explorer
+
+![ModelGuard illustrative dashboard 03: Version lineage explorer](docs/assets/dashboard/03-version-lineage-explorer.svg)
+
+Immutable version metadata, artifact digests and source lineage.
+
+### 04 · Evaluation evidence register
+
+![ModelGuard illustrative dashboard 04: Evaluation evidence register](docs/assets/dashboard/04-evaluation-evidence-register.svg)
+
+Evaluation methods, dataset references and reported metrics.
+
+### 05 · Risk assessment workspace
+
+![ModelGuard illustrative dashboard 05: Risk assessment workspace](docs/assets/dashboard/05-risk-assessment-workspace.svg)
+
+Likelihood, impact, control state and reviewer rationale.
+
+### 06 · Security and privacy review
+
+![ModelGuard illustrative dashboard 06: Security and privacy review](docs/assets/dashboard/06-security-and-privacy-review.svg)
+
+Independent security/privacy findings and treatment decisions.
+
+### 07 · Release readiness gate
+
+![ModelGuard illustrative dashboard 07: Release readiness gate](docs/assets/dashboard/07-release-readiness-gate.svg)
+
+Version-bound decision snapshots and explicit approval conditions.
+
+### 08 · Monitoring observations
+
+![ModelGuard illustrative dashboard 08: Monitoring observations](docs/assets/dashboard/08-monitoring-observations.svg)
+
+Operator-entered performance, drift and availability observations.
+
+### 09 · Drift and quality signals
+
+![ModelGuard illustrative dashboard 09: Drift and quality signals](docs/assets/dashboard/09-drift-and-quality-signals.svg)
+
+Recorded data-quality and drift signals, not automated detection.
+
+### 10 · Incident lifecycle
+
+![ModelGuard illustrative dashboard 10: Incident lifecycle](docs/assets/dashboard/10-incident-lifecycle.svg)
+
+Incident severity, investigation, mitigation and event history.
+
+### 11 · Governance decision history
+
+![ModelGuard illustrative dashboard 11: Governance decision history](docs/assets/dashboard/11-governance-decision-history.svg)
+
+Transparent governance decisions with linked evidence references.
+
+### 12 · M12 corrective-action effectiveness oversight
+
+![ModelGuard illustrative dashboard 12: M12 corrective-action effectiveness oversight](docs/assets/dashboard/12-corrective-action-effectiveness-oversight.svg)
+
+Effectiveness outcomes and verified actions awaiting observation review.
+
 
 ## Roadmap and production readiness
 Existing milestone sections remain the implementation source of truth. Future candidates include artifact verification/storage, evaluation-engine integrations, automated monitoring adapters, incident notification, policy-as-code, model cards/export, observability and independent AI governance validation. These are not claimed as delivered.
