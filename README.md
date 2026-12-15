@@ -144,3 +144,13 @@ See [M16 rate-limiting and security regression documentation](docs/M16-rate-limi
 - Delivery is manual: the API returns the token once for an operator to deliver; no email integration is claimed.
 
 See docs/M17-organization-invitations-authorization.md.
+
+
+## Milestone 18 — Secure artifact and evidence storage
+- Tenant-scoped artifact metadata linked to model versions and evaluation records.
+- S3-compatible SigV4 presigned uploads/downloads; file bytes bypass the API and object keys are server-generated.
+- Upload completion verifies object existence, size, MIME type and SHA-256 metadata before the artifact is available.
+- Short-lived upload URLs, MIME allowlist, size limits, granular artifact permissions and append-only audit events.
+- Storage is an optional integration: without server-side bucket credentials, upload/download endpoints fail closed with 503.
+
+See [M18 secure artifact and evidence storage documentation](docs/M18-secure-artifact-evidence-storage.md).
