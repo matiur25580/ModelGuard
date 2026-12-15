@@ -133,3 +133,14 @@ Existing milestone sections remain the implementation source of truth. Future ca
 - The default in-memory limiter is process-local; use a shared atomic store before multi-instance production deployment.
 
 See [M16 rate-limiting and security regression documentation](docs/M16-rate-limiting-security-regression.md).
+
+
+## Milestone 17 — Organization invitations and granular authorization
+- Tenant-scoped invitations with seven-day expiry, one-time opaque tokens and SHA-256-only token storage.
+- Authenticated acceptance requires the invited account email to match; acceptance atomically consumes the invitation and creates membership.
+- Pending invitations can be listed, resent (rotating the token) or revoked by authorized organization members.
+- Privileged owner/platform-administrator role assignment is owner-only; self-role changes and owner mutation are blocked pending ownership transfer.
+- Member role changes use the existing centralized role-permission matrix; organization operations derive tenant membership from the authenticated user.
+- Delivery is manual: the API returns the token once for an operator to deliver; no email integration is claimed.
+
+See docs/M17-organization-invitations-authorization.md.
