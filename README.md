@@ -154,3 +154,14 @@ See docs/M17-organization-invitations-authorization.md.
 - Storage is an optional integration: without server-side bucket credentials, upload/download endpoints fail closed with 503.
 
 See [M18 secure artifact and evidence storage documentation](docs/M18-secure-artifact-evidence-storage.md).
+
+
+## Milestone 19 — Dataset lineage and provenance
+- Tenant-scoped dataset registry with ownership, source type/reference, license and data classification.
+- Immutable dataset versions capture SHA-256 content/schema digests, snapshot reference, collection time, row/size counts and transformation description.
+- Dataset-version parent references form an auditable provenance DAG; parents must pre-exist and belong to the same tenant.
+- Model versions can bind up to 50 exact dataset versions; evaluation evidence can reference only a dataset version already linked to its exact model version.
+- Paginated dataset/version APIs, lineage traversal and append-only dataset provenance events.
+- Dataset records contain metadata and references only; no dataset bytes are ingested, fetched or inspected.
+
+See [M19 dataset lineage and provenance documentation](docs/M19-dataset-lineage-provenance.md).
