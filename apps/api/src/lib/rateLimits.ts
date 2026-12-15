@@ -2,14 +2,17 @@ import rateLimit from "express-rate-limit";
 import type { Request } from "express";
 import { env } from "../config/env.js";
 
-type LimiterOptions = { windowMs: number; limit: number; skip?: (req: Request) => boolean };
+type LimiterOptions = {
+  windowMs: number;
+  limit: number;
+  testLimit?: number;
+  skip?: (req: Request) => boolean;
+};
 
-const configuredLimit = (productionLimit: number) => env.NODE_ENV === "test" ? 100 : productionLimit;
-
-export const createRateLimiter = ({ windowMs, limit, skip }: LimiterOptions) =>
+export const createRateLimiter = ({ windowMs, limit, testLimit, skip }: LimiterOptions) =>
   rateLimit({
     windowMs,
-    limit: configuredLimit(limit),
+    limit: env.NODE_ENV === "test" ? testLimit ?? limit : limit,
     standardHeaders: true,
     legacyHeaders: false,
     skip,
@@ -29,6 +32,18 @@ export const apiRateLimiter = createRateLimiter({
   skip: (req) => req.path === "/health" || req.method === "OPTIONS",
 });
 
-export const authRateLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, limit: 15 });
-export const loginRateLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, limit: 10 });
-export const registrationRateLimiter = createRateLimiter({ windowMs: 60 * 60 * 1000, limit: 10 });
+export const authRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 15,
+  testLimit: 100,
+});
+export const loginRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  testLimit: 100,
+});
+export const registrationRateLimiter = createRateLimiter({
+  windowMs: 60 * 60 * 1000,
+  limit: 10,
+  testLimit: 100,
+});
