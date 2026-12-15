@@ -28,4 +28,4 @@ export const apiRateLimiter = createRateLimiter({
 
 export const authRateLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, limit: 15 });
 export const loginRateLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, limit: 10 });
-export const registrationRateLimiter = createRateLimiter({ windowMs: 60 * 60 * 1000, limit: 5 });
+export const registrationRateLimiter = createRateLimiter({ windowMs: 60 * 60 * 1000, limit: 10 });
