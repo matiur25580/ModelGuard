@@ -13,7 +13,7 @@ const schema=new Schema<ExternalEvaluationIngestionDocument>({
  submittedBy:{type:Schema.Types.ObjectId,ref:"User",required:true,immutable:true},
  receivedAt:{type:Date,required:true,default:Date.now,immutable:true}
 },{timestamps:{createdAt:true,updatedAt:false},versionKey:false});
-schema.index({organization:1,sourceSystem:1,externalRunId:1},{unique:true});schema.index({organization:1,governanceModel:1,receivedAt:-1});
+schema.index({organization:1,governanceModel:1,sourceSystem:1,externalRunId:1},{unique:true});schema.index({organization:1,governanceModel:1,receivedAt:-1});
 schema.pre("save",function(){if(!this.isNew)throw new Error("External evaluation ingestion records are immutable");});
 for(const op of ["findOneAndUpdate","updateOne","updateMany","deleteOne","deleteMany","findOneAndDelete","replaceOne"] as const)schema.pre(op,function(){throw new Error("External evaluation ingestion records are immutable");});
 export const ExternalEvaluationIngestion=mongoose.model<ExternalEvaluationIngestionDocument>("ExternalEvaluationIngestion",schema);
