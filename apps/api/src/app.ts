@@ -12,6 +12,7 @@ import { effectivenessReviewsRouter } from "./routes/effectivenessReviews.js";
 import { modelChangesRouter } from "./routes/modelChanges.js";
 import { artifactsRouter } from "./routes/artifacts.js";
 import { datasetsRouter } from "./routes/datasets.js";
+import { externalEvaluationsRouter } from "./routes/externalEvaluations.js";
 import { errorHandler } from "./lib/http.js";
 import { apiRateLimiter } from "./lib/rateLimits.js";
 
@@ -44,6 +45,7 @@ export const createApp = () => {
   app.use("/api/v1/organizations", modelChangesRouter);
   app.use("/api/v1/organizations", artifactsRouter);
   app.use("/api/v1/organizations", datasetsRouter);
+  app.use("/api/v1/organizations", externalEvaluationsRouter);
   app.use((_req, res) => res.status(404).json({
     error: { code: "NOT_FOUND", message: "Route not found." },
   }));
