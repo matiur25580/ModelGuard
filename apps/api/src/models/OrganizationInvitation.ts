@@ -1,5 +1,5 @@
 import mongoose,{Schema} from "mongoose";
-export interface OrganizationInvitationDocument extends mongoose.Document {organization:mongoose.Types.ObjectId;email:string;role:string;tokenHash:string;status:"pending"|"accepted"|"revoked";expiresAt:Date;createdBy:mongoose.Types.ObjectId;acceptedBy:mongoose.Types.ObjectId|null;acceptedAt:Date|null;revokedBy:mongoose.Types.ObjectId|null;revokedAt:Date|null;}
+export interface OrganizationInvitationDocument extends mongoose.Document {createdAt:Date;organization:mongoose.Types.ObjectId;email:string;role:string;tokenHash:string;status:"pending"|"accepted"|"revoked";expiresAt:Date;createdBy:mongoose.Types.ObjectId;acceptedBy:mongoose.Types.ObjectId|null;acceptedAt:Date|null;revokedBy:mongoose.Types.ObjectId|null;revokedAt:Date|null;}
 const schema=new Schema<OrganizationInvitationDocument>({
  organization:{type:Schema.Types.ObjectId,ref:"Organization",required:true,immutable:true,index:true},
  email:{type:String,required:true,lowercase:true,trim:true,maxlength:254,immutable:true},
