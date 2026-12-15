@@ -1,7 +1,7 @@
 import {createHash,createHmac} from "node:crypto";
 import {env} from "../config/env.js";
 export interface ArtifactStorageConfig {bucket:string;region:string;endpoint:string;accessKeyId:string;secretAccessKey:string;sessionToken?:string;ttlSeconds:number;}
-export interface ArtifactHead {contentLength:number;contentType:string;sha256:string;}
+export interface ArtifactHead {contentLength:number;contentType:string;sha256:string;metadataSha256:string;}
 const awsEncode=(value:string)=>encodeURIComponent(value).replace(/[!'()*]/g,c=>"%"+c.charCodeAt(0).toString(16).toUpperCase());
 const sha256=(value:string)=>createHash("sha256").update(value).digest("hex");
 const hmac=(key:Buffer|string,value:string)=>createHmac("sha256",key).update(value).digest();
@@ -29,14 +29,15 @@ const signPresigned=(method:"GET"|"PUT",config:ArtifactStorageConfig,key:string,
  return url.toString();
 };
 export const createArtifactUploadUrl=(config:ArtifactStorageConfig,key:string,contentType:string,digest:string,now=new Date())=>{
- const url=signPresigned("PUT",config,key,{"content-type":contentType,host:new URL(config.endpoint).host,"x-amz-meta-sha256":digest},now);
- return {url,headers:{"Content-Type":contentType,"x-amz-meta-sha256":digest},expiresAt:new Date(now.getTime()+config.ttlSeconds*1000)};
+ const checksum=Buffer.from(digest,"hex").toString("base64");
+ const url=signPresigned("PUT",config,key,{"content-type":contentType,host:new URL(config.endpoint).host,"x-amz-checksum-sha256":checksum,"x-amz-meta-sha256":digest},now);
+ return {url,headers:{"Content-Type":contentType,"x-amz-checksum-sha256":checksum,"x-amz-meta-sha256":digest},expiresAt:new Date(now.getTime()+config.ttlSeconds*1000)};
 };
 export const createArtifactDownloadUrl=(config:ArtifactStorageConfig,key:string,now=new Date())=>signPresigned("GET",config,key,{host:new URL(config.endpoint).host},now);
-export const artifactHeadMatches=(head:ArtifactHead|null,expected:{sizeBytes:number;contentType:string;sha256:string})=>Boolean(head&&head.contentLength===expected.sizeBytes&&head.contentType.toLowerCase()===expected.contentType.toLowerCase()&&head.sha256.toLowerCase()===expected.sha256.toLowerCase());
+export const artifactHeadMatches=(head:ArtifactHead|null,expected:{sizeBytes:number;contentType:string;sha256:string})=>Boolean(head&&head.contentLength===expected.sizeBytes&&head.contentType.toLowerCase()===expected.contentType.toLowerCase()&&head.sha256.toLowerCase()===expected.sha256.toLowerCase()&&head.metadataSha256.toLowerCase()===expected.sha256.toLowerCase());
 export const headArtifactObject=async(config:ArtifactStorageConfig,key:string):Promise<ArtifactHead|null>=>{
  const url=objectUrl(config,key),now=new Date(),stamp=amzDate(now),day=dateStamp(now),payloadHash=sha256(""),host=url.host;
- const headers:Record<string,string>={"host":host,"x-amz-content-sha256":payloadHash,"x-amz-date":stamp};
+ const headers:Record<string,string>={"host":host,"x-amz-checksum-mode":"ENABLED","x-amz-content-sha256":payloadHash,"x-amz-date":stamp};
  if(config.sessionToken)headers["x-amz-security-token"]=config.sessionToken;
  const signedHeaders=Object.keys(headers).sort().join(";");
  const canonicalHeaders=Object.entries(headers).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>k+":"+v+"\n").join("");
@@ -45,12 +46,12 @@ export const headArtifactObject=async(config:ArtifactStorageConfig,key:string):P
  const stringToSign="AWS4-HMAC-SHA256\n"+stamp+"\n"+scope+"\n"+sha256(canonicalRequest);
  const signature=createHmac("sha256",signingKey(config.secretAccessKey,day,config.region)).update(stringToSign).digest("hex");
  const authorization="AWS4-HMAC-SHA256 Credential="+config.accessKeyId+"/"+scope+", SignedHeaders="+signedHeaders+", Signature="+signature;
- const response=await fetch(url,{method:"HEAD",headers:{Authorization:authorization,"x-amz-content-sha256":payloadHash,"x-amz-date":stamp,...(config.sessionToken?{"x-amz-security-token":config.sessionToken}:{})}});
+ const response=await fetch(url,{method:"HEAD",headers:{Authorization:authorization,"x-amz-checksum-mode":"ENABLED","x-amz-content-sha256":payloadHash,"x-amz-date":stamp,...(config.sessionToken?{"x-amz-security-token":config.sessionToken}:{})}});
  if(response.status===404)return null;
  if(!response.ok)throw new Error("Artifact storage verification request failed with status "+response.status);
  const size=Number(response.headers.get("content-length"));
  const contentType=response.headers.get("content-type")??"";
- const digest=response.headers.get("x-amz-meta-sha256")??"";
+ const checksum=response.headers.get("x-amz-checksum-sha256")??"";const digest=checksum?Buffer.from(checksum,"base64").toString("hex"):"";const metadataSha256=response.headers.get("x-amz-meta-sha256")??"";
  if(!Number.isSafeInteger(size)||size<0)return null;
- return {contentLength:size,contentType,sha256:digest};
+ return {contentLength:size,contentType,sha256:digest,metadataSha256};
 };
