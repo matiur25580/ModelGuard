@@ -6,7 +6,7 @@ The API applies an in-process IP-based baseline limiter to versioned API routes:
 - General API: 300 requests per 15 minutes.
 - Authentication router: 15 requests per 15 minutes.
 - Login: an additional 10 requests per 15 minutes.
-- Registration: an additional 5 requests per hour.
+- Registration: an additional 10 requests per hour.
 
 Health checks and CORS preflight requests are excluded from the general API limiter. Authentication endpoints remain covered by the authentication limiter. Responses use standard RateLimit headers, omit legacy X-RateLimit headers, return HTTP 429 with the stable `RATE_LIMIT_EXCEEDED` error code, and provide Retry-After.
 
@@ -20,7 +20,7 @@ The default express-rate-limit memory store is process-local. It is suitable onl
 
 ## Regression coverage
 
-The suite checks limiter exhaustion, stable 429 payloads, standard headers, Retry-After and preflight handling. Existing integration tests continue to exercise authentication requirements, trusted-origin enforcement, refresh-token rotation/reuse revocation, organization membership, permission checks, separation of duties and cross-tenant denial.
+The suite checks limiter exhaustion, stable 429 payloads, standard headers, Retry-After and preflight handling. Existing integration tests continue to exercise authentication requirements, trusted-origin enforcement, refresh-token rotation/reuse revocation, organization membership, permission checks, separation of duties and cross-tenant denial. App-level tests also verify security headers and rate-limit response headers.
 
 Tests use an isolated low-limit limiter instance; they do not consume production-configured counters.
 
