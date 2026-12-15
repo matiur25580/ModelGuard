@@ -15,17 +15,6 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    services:
-      mongodb:
-        image: mongo:7
-        command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
-        ports:
-          - 27017:27017
-        options: >-
-          --health-cmd "mongosh --eval 'db.adminCommand({ ping: 1 })'"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
     env:
       MONGODB_URI: mongodb://127.0.0.1:27017/modelguard_test?replicaSet=rs0
       NODE_ENV: test
@@ -35,11 +24,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Initialize MongoDB replica set
+      - name: Start MongoDB replica set
         run: |
-          mongosh "mongodb://127.0.0.1:27017/admin" --eval 'rs.initiate({_id: "rs0", members: [{_id: 0, host: "127.0.0.1:27017"}]})'
+          docker run -d --name modelguard-mongodb -p 27017:27017 mongo:7 mongod --replSet rs0 --bind_ip_all
           for attempt in $(seq 1 30); do
-            if mongosh "mongodb://127.0.0.1:27017/admin" --quiet --eval 'db.hello().isWritablePrimary' | grep -q true; then
+            if docker exec modelguard-mongodb mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok' | grep -q 1; then
+              break
+            fi
+            sleep 1
+          done
+          docker exec modelguard-mongodb mongosh --eval 'rs.initiate({_id: "rs0", members: [{_id: 0, host: "127.0.0.1:27017"}]})'
+          for attempt in $(seq 1 30); do
+            if docker exec modelguard-mongodb mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -q true; then
               exit 0
             fi
             sleep 1
