@@ -1,0 +1,54 @@
+import {beforeAll,afterAll,describe,expect,it} from "vitest";
+import request from "supertest";
+import mongoose from "mongoose";
+import {randomBytes} from "node:crypto";
+import {createApp} from "../src/app.js";
+import {UserModel} from "../src/models/User.js";
+import {OrganizationModel} from "../src/models/Organization.js";
+import {MembershipModel} from "../src/models/Membership.js";
+import {RefreshSessionModel} from "../src/models/RefreshSession.js";
+import {GovernanceModel} from "../src/models/GovernanceModel.js";
+import {ModelVersion} from "../src/models/ModelVersion.js";
+import {ModelAuditEvent} from "../src/models/ModelAuditEvent.js";
+import {DatasetModel} from "../src/models/Dataset.js";
+import {DatasetVersionModel} from "../src/models/DatasetVersion.js";
+import {DatasetLineageEvent} from "../src/models/DatasetLineageEvent.js";
+import {EvaluationEvidence} from "../src/models/EvaluationEvidence.js";
+import {ExternalEvaluationIngestion} from "../src/models/ExternalEvaluationIngestion.js";
+
+const app=createApp();
+let token="",organizationId="",modelId="",modelVersionId="",datasetVersionId="";
+describe("external evaluation ingestion API",()=>{
+ beforeAll(async()=>{
+  const url=new URL(process.env.MONGODB_URI??"mongodb://127.0.0.1:27017/modelguard_test");
+  url.pathname="/modelguard_m20_external_test";
+  await mongoose.connect(url.toString());await mongoose.connection.dropDatabase();
+  await Promise.all([UserModel.init(),OrganizationModel.init(),MembershipModel.init(),RefreshSessionModel.init(),GovernanceModel.init(),ModelVersion.init(),ModelAuditEvent.init(),DatasetModel.init(),DatasetVersionModel.init(),DatasetLineageEvent.init(),EvaluationEvidence.init(),ExternalEvaluationIngestion.init()]);
+  const password=randomBytes(24).toString("base64url")+"A1!";
+  const registered=await request(app).post("/api/v1/auth/register").send({name:"External Ingestion Owner",email:"external-ingestion@example.test",password});
+  expect(registered.status).toBe(201);token=registered.body.accessToken;
+  const organization=await request(app).post("/api/v1/organizations").set("Authorization","Bearer "+token).send({name:"External Evaluation Workspace",slug:"external-evaluation-workspace"});
+  expect(organization.status).toBe(201);organizationId=organization.body.organization.id;
+  const model=await request(app).post("/api/v1/organizations/"+organizationId+"/models").set("Authorization","Bearer "+token).send({name:"External Evaluation Model",key:"external-evaluation-model",businessPurpose:"Validate external evaluation ingestion and provenance behavior.",modelType:"classification"});
+  expect(model.status).toBe(201);modelId=model.body.model.id;
+  const dataset=await request(app).post("/api/v1/organizations/"+organizationId+"/datasets").set("Authorization","Bearer "+token).send({name:"External Evaluation Dataset",key:"external-evaluation-dataset",purpose:"Validation dataset used for external evaluation integration tests.",sourceType:"synthetic",sourceReference:"dataset://tests/external-ingestion",classification:"internal"});
+  expect(dataset.status).toBe(201);
+  const datasetVersion=await request(app).post("/api/v1/organizations/"+organizationId+"/datasets/"+dataset.body.dataset.id+"/versions").set("Authorization","Bearer "+token).send({version:"1.0.0",sha256:"a".repeat(64),recordCount:10});
+  expect(datasetVersion.status).toBe(201);datasetVersionId=datasetVersion.body.version.id;
+  const version=await request(app).post("/api/v1/organizations/"+organizationId+"/models/"+modelId+"/versions").set("Authorization","Bearer "+token).send({version:"1.0.0",datasetVersionIds:[datasetVersionId],changeSummary:"Initial external ingestion test version"});
+  expect(version.status).toBe(201);modelVersionId=version.body.version.id;
+ },30000);
+ afterAll(async()=>{await mongoose.disconnect();});
+ it("accepts once, treats equivalent replays idempotently and rejects conflicting replays",async()=>{
+  const payload={sourceSystem:"mlflow",externalRunId:"run-2026-0001",modelVersionId,datasetVersionId,evaluationType:"offline",datasetReference:"dataset://tests/1.0.0",environment:"staging",evaluator:"External MLflow evaluator",methodology:"Held-out validation metrics from an external evaluation job.",metrics:{accuracy:0.94,precision:0.91},sourceTimestamp:"2026-12-14T10:00:00.000Z"};
+  const created=await request(app).post("/api/v1/organizations/"+organizationId+"/models/"+modelId+"/external-evaluations").set("Authorization","Bearer "+token).send(payload);
+  expect(created.status).toBe(201);expect(created.body.duplicate).toBe(false);
+  const replay=await request(app).post("/api/v1/organizations/"+organizationId+"/models/"+modelId+"/external-evaluations").set("Authorization","Bearer "+token).send({...payload,metrics:{precision:0.91,accuracy:0.94}});
+  expect(replay.status).toBe(200);expect(replay.body.duplicate).toBe(true);
+  const conflict=await request(app).post("/api/v1/organizations/"+organizationId+"/models/"+modelId+"/external-evaluations").set("Authorization","Bearer "+token).send({...payload,metrics:{accuracy:0.7,precision:0.6}});
+  expect(conflict.status).toBe(409);
+  const history=await request(app).get("/api/v1/organizations/"+organizationId+"/models/"+modelId+"/external-evaluations").set("Authorization","Bearer "+token);
+  expect(history.status).toBe(200);expect(history.body.ingestions).toHaveLength(1);
+  expect(await ExternalEvaluationIngestion.countDocuments({organization:organizationId,governanceModel:modelId})).toBe(1);
+ },30000);
+});
