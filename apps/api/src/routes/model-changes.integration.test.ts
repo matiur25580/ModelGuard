@@ -1,4 +1,4 @@
-import {afterAll,beforeAll,beforeEach,describe,expect,it} from "vitest";
+import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from "vitest";
 import mongoose from "mongoose";
 import request from "supertest";
 import {createApp} from "../app.js";
@@ -33,7 +33,7 @@ describe("ModelGuard M13 model change approval governance",()=>{
   const evaluation=await EvaluationEvidence.create({organization:org._id,governanceModel:model._id,modelVersion:proposed._id,evaluationType:"offline",datasetReference:"dataset://validation/2026-01",environment:"staging",evaluator:"Model validation team",methodology:"Documented offline comparison using a fixed validation dataset.",metrics:{precision:0.91},submittedBy:author.id});
   const risk=await RiskAssessment.create({organization:org._id,governanceModel:model._id,evaluation:evaluation._id,category:"fairness",likelihood:2,impact:2,score:4,riskBand:"moderate",rationale:"The documented risk is low but requires independent consideration of segment-level evidence.",controls:[{controlId:"FAIR-01",title:"Segment review",state:"implemented"}],decision:"accepted",reviewNotes:"Evidence reviewed; no additional mitigation is required for this change.",reviewedBy:riskAssessor.id});
   const base=root(author,String(model._id));
-  const submitted=await request(app).post(base).set(auth(author)).send({currentVersionId:String(current._id),proposedVersionId:String(proposed._id),evaluationId:String(evaluation._id),riskAssessmentIds:[String(risk._id)],changeType:"minor",intendedUseClassification:"decision_support",intendedUseImpact:"The proposed change affects how analysts prioritize decisions and requires documented review.",datasetReference:"dataset://validation/2026-01",evaluationReference:"evaluation://offline/2026-01",knownLimitations:["Validation coverage is limited for sparse segments."],rollbackPlan:"Restore the prior approved model version and verify its outputs and operational health.",sectionResponses:statements});
+  const payload={currentVersionId:String(current._id),proposedVersionId:String(proposed._id),evaluationId:String(evaluation._id),riskAssessmentIds:[String(risk._id)],changeType:"minor",intendedUseClassification:"decision_support",intendedUseImpact:"The proposed change affects how analysts prioritize decisions and requires documented review.",datasetReference:"dataset://validation/2026-01",evaluationReference:"evaluation://offline/2026-01",knownLimitations:["Validation coverage is limited for sparse segments."],rollbackPlan:"Restore the prior approved model version and verify its outputs and operational health.",sectionResponses:statements};const submitted=await request(app).post(base).set(auth(author)).send(payload);
   expect(submitted.status).toBe(201);const requestId=submitted.body.changeRequest.id;expect(submitted.body.changeRequest.readiness).toBe("awaiting_approval");const forbiddenCreate=await request(app).post(base).set(auth(auditor)).send({});expect(forbiddenCreate.status).toBe(403);
   const selfReview=await request(app).post(base+"/"+requestId+"/decision").set(auth(author)).send({decision:"approved",rationale:"I am approving my own proposed model change after checking it.",expectedRevision:1});expect(selfReview.status).toBe(403);
   const rejected=await request(app).post(base+"/"+requestId+"/decision").set(auth(reviewer)).send({decision:"rejected",rationale:"Additional documentation is required for the residual segment-level validation uncertainty.",expectedRevision:1});expect(rejected.status).toBe(200);expect(rejected.body.changeRequest.readiness).toBe("rejected");
@@ -44,5 +44,13 @@ describe("ModelGuard M13 model change approval governance",()=>{
   const history=await request(app).get(base+"/"+requestId+"/history").set(auth(owner));expect(history.status).toBe(200);expect(history.body.revisions).toHaveLength(2);expect(history.body.decisions).toHaveLength(2);expect(history.body.events.map((e:{eventType:string})=>e.eventType)).toEqual(["change_submitted","change_rejected","revision_submitted","change_approved"]);
   await expect(ModelChangeDecision.updateOne({_id:history.body.decisions[0]._id},{$set:{rationale:"tampered"}})).rejects.toThrow("Model change decisions are immutable");
   await expect(ModelChangeRevision.deleteOne({_id:history.body.revisions[0]._id})).rejects.toThrow("Model change revisions are immutable");
+  const eventCreate=vi.spyOn(ModelChangeEvent,"create").mockRejectedValueOnce(new Error("injected event write failure"));
+  try{
+   const failedSubmission=await request(app).post(base).set(auth(author)).send(payload);
+   expect(failedSubmission.status).toBe(500);
+  }finally{eventCreate.mockRestore();}
+  expect(await ModelChangeRequest.countDocuments({organization:org._id})).toBe(1);
+  expect(await ModelChangeRevision.countDocuments({organization:org._id})).toBe(2);
+  expect(await ModelChangeEvent.countDocuments({organization:org._id})).toBe(4);
  });
 });
