@@ -123,3 +123,13 @@ The following 12 vertically arranged panels are **illustrative dashboard mockups
 
 ## Roadmap and production readiness
 Existing milestone sections remain the implementation source of truth. Future candidates include artifact verification/storage, evaluation-engine integrations, automated monitoring adapters, incident notification, policy-as-code, model cards/export, observability and independent AI governance validation. These are not claimed as delivered.
+
+
+## Milestone 16 — Rate limiting and security regression
+- IP-based API, authentication, login and registration rate limits with standard headers and a stable 429 error response.
+- Health checks and CORS preflight requests are excluded from the general API budget.
+- Explicit trusted reverse-proxy hop configuration; arbitrary forwarded headers are not trusted by default.
+- Regression coverage for rate-limit exhaustion, security headers, trusted-origin enforcement, authentication, refresh-token replay, authorization and tenant isolation.
+- The default in-memory limiter is process-local; use a shared atomic store before multi-instance production deployment.
+
+See [M16 rate-limiting and security regression documentation](docs/M16-rate-limiting-security-regression.md).
