@@ -1,12 +1,15 @@
 import rateLimit from "express-rate-limit";
 import type { Request } from "express";
+import { env } from "../config/env.js";
 
 type LimiterOptions = { windowMs: number; limit: number; skip?: (req: Request) => boolean };
+
+const configuredLimit = (productionLimit: number) => env.NODE_ENV === "test" ? 100 : productionLimit;
 
 export const createRateLimiter = ({ windowMs, limit, skip }: LimiterOptions) =>
   rateLimit({
     windowMs,
-    limit,
+    limit: configuredLimit(limit),
     standardHeaders: true,
     legacyHeaders: false,
     skip,
