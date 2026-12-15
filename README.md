@@ -165,3 +165,14 @@ See [M18 secure artifact and evidence storage documentation](docs/M18-secure-art
 - Dataset records contain metadata and references only; no dataset bytes are ingested, fetched or inspected.
 
 See [M19 dataset lineage and provenance documentation](docs/M19-dataset-lineage-provenance.md).
+
+
+## Milestone 20 — External evaluation ingestion
+- Authenticated service-account ingestion endpoint for normalized external evaluation results.
+- Tenant/model/version and optional dataset-version validation before evidence creation.
+- Unique source-system + external-run identity and canonical payload SHA-256 digest provide idempotent replay handling; conflicting replays return 409.
+- Evaluation evidence, ingestion provenance and model audit event are written atomically.
+- Paginated ingestion history supports source-system filtering.
+- Source-system labels are caller-asserted, not independently provider-attested. No webhook signature verification, provider connectors or model execution is claimed.
+
+See [M20 external evaluation ingestion documentation](docs/M20-external-evaluation-ingestion.md).
