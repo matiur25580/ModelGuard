@@ -18,5 +18,8 @@
     "@babel/core": "7.29.16",
     "concurrently": "^9.1.2",
     "typescript": "^5.7.3"
+  },
+  "overrides": {
+    "@babel/helpers": "7.29.16"
   }
 }
