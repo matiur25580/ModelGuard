@@ -10,6 +10,7 @@ import {ModelVersion} from "../models/ModelVersion.js";
 import {ModelAuditEvent} from "../models/ModelAuditEvent.js";
 import {MonitoringObservation,ModelIncident,ModelIncidentEvent,OBSERVATION_TYPES,OBSERVATION_SEVERITIES} from "../models/Operations.js";
 import {MonitoringConnector,MonitoringIngestionEvent,MonitoringAlertRule,MonitoringAlert,ALERT_OPERATORS} from "../models/MonitoringConnectors.js";
+import {createIncidentSlaAndNotifications} from "../services/incidentNotifications.js";
 export const monitoringConnectorsRouter=Router();
 export const monitoringIngestRouter=Router();
 monitoringConnectorsRouter.use(authenticate);
@@ -101,7 +102,7 @@ monitoringIngestRouter.post("/:connectorId",asyncHandler(async(req,res)=>{
    const category=input.observationType==="drift"?"drift":input.observationType==="performance"?"performance":input.observationType==="data_quality"?"data_quality":input.observationType==="availability"?"availability":"safety";
    const incident=new ModelIncident({organization:connector.organization,governanceModel:model._id,observation:observation._id,category,severity:rule.severity,status:"open",title:"Automated monitoring alert: "+rule.name,description:"Monitoring metric "+rule.metricKey+" crossed the configured threshold. "+input.summary,impactSummary:"The configured monitoring rule was triggered. Human review is required to assess operational impact and determine next steps.",source:"connector:"+connector.sourceSystem,detectedAt:input.observedAt||new Date(),reportedBy:connector.createdBy});
    await incident.save({session});
-   await ModelIncidentEvent.create([{organization:connector.organization,governanceModel:model._id,incident:incident._id,action:"created",toStatus:"open",note:"Incident automatically created by monitoring alert rule "+rule.name,actor:connector.createdBy}],{session});
+   await ModelIncidentEvent.create([{organization:connector.organization,governanceModel:model._id,incident:incident._id,action:"created",toStatus:"open",note:"Incident automatically created by monitoring alert rule "+rule.name,actor:connector.createdBy}],{session});await createIncidentSlaAndNotifications({organization:connector.organization,governanceModel:model._id,incident:incident._id,severity:incident.severity,detectedAt:incident.detectedAt,actor:connector.createdBy,title:incident.title,session});
    const alert=new MonitoringAlert({organization:connector.organization,governanceModel:model._id,rule:rule._id,connector:connector._id,sourceEventId:input.eventId,observation:observation._id,incident:incident._id,metricKey:rule.metricKey,operator:rule.operator,threshold:rule.threshold,observedValue:match.value,severity:rule.severity});
    await alert.save({session});
    await ModelAuditEvent.create([{organization:connector.organization,governanceModel:model._id,action:"monitoring_alert_triggered",actor:connector.createdBy,summary:"Monitoring alert triggered: "+rule.name}],{session});
