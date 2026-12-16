@@ -66,7 +66,7 @@ describe("ModelGuard M22 incident notifications and SLA escalation",()=>{
   const second=await createIncident();
   expect(second.status).toBe(201);
   const secondId=second.body.incident.id;
-  await IncidentSla.updateOne({incident:secondId},{$set:{acknowledgementDueAt:new Date(Date.now()-60_000)}});
+  const secondSla=await IncidentSla.findOne({incident:secondId}).select("_id");await IncidentSla.collection.updateOne({_id:secondSla!._id},{$set:{acknowledgementDueAt:new Date(Date.now()-60_000)}});
   const breach=await processDueIncidentSlas(50,new Date());
   expect(breach.breached).toBe(1);
   expect((await IncidentSla.findOne({incident:secondId}))?.state).toBe("breached");
