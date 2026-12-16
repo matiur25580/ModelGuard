@@ -42,7 +42,7 @@ export async function processIncidentNotificationOutbox(limit=50,now=new Date())
    await IncidentNotification.findOneAndUpdate({outbox:claimed._id},{$setOnInsert:{organization:claimed.organization,governanceModel:claimed.governanceModel,incident:claimed.incident,outbox:claimed._id,recipient:claimed.recipient,type:claimed.type,title:claimed.title,message:claimed.message,deliveredAt:now}},{upsert:true,new:true,setDefaultsOnInsert:true});
    await IncidentNotificationOutbox.updateOne({_id:claimed._id,status:"processing"},{$set:{status:"delivered",deliveredAt:now},$unset:{leaseUntil:1,lastError:1}});
    delivered++;
-  }catch(error){
+  }catch{
    const exhausted=claimed.attempts>=5;
    const delay=Math.min(60*2**Math.max(0,claimed.attempts-1),3600)*1000;
    await IncidentNotificationOutbox.updateOne({_id:claimed._id,status:"processing"},{$set:{status:exhausted?"failed":"pending",nextAttemptAt:new Date(now.getTime()+delay),lastError:"Notification persistence failed; retry scheduled."},$unset:{leaseUntil:1}});
