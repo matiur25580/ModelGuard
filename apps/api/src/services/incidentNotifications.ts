@@ -15,7 +15,7 @@ async function queueNotices(input:Omit<IncidentNoticeInput,"severity"|"detectedA
 }
 export async function createIncidentSlaAndNotifications(input:IncidentNoticeInput) {
  const policy=await IncidentNotificationPolicy.findOne({organization:input.organization,governanceModel:input.governanceModel}).session(input.session).lean();
- const ackMinutes=policy?.acknowledgementMinutes?.[input.severity]??DEFAULT_ACK[input.severity];
+ if(policy&&!policy.enabled)return null;\n const ackMinutes=policy?.acknowledgementMinutes?.[input.severity]??DEFAULT_ACK[input.severity];
  const sla=new IncidentSla({organization:input.organization,governanceModel:input.governanceModel,incident:input.incident,severity:input.severity,state:"pending",detectedAt:input.detectedAt,acknowledgementDueAt:new Date(input.detectedAt.getTime()+ackMinutes*60_000),escalationLevel:0});
  await sla.save({session:input.session});
  await IncidentSlaEvent.create([{organization:input.organization,governanceModel:input.governanceModel,incident:input.incident,sla:sla._id,eventType:"created",note:"Acknowledgement SLA started."}],{session:input.session});
