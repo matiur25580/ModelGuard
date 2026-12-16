@@ -19,7 +19,7 @@ import { errorHandler } from "./lib/http.js";
 import { apiRateLimiter } from "./lib/rateLimits.js";
 export const createApp = () => {
  const app=express();app.disable("x-powered-by");app.set("trust proxy",env.TRUST_PROXY_HOPS);app.use(helmet());
- app.use(cors({origin:env.WEB_ORIGIN,methods:["GET","POST","PATCH","DELETE"],credentials:true}));
+ app.use(cors({origin:env.WEB_ORIGIN,methods:["GET","POST","PUT","PATCH","DELETE"],credentials:true}));
  app.use(express.json({limit:"1mb",strict:true}));app.use(cookieParser());
  app.get("/api/v1/health",(_req,res)=>res.status(200).json({status:"ok",service:"modelguard-api",timestamp:new Date().toISOString()}));
  app.use("/api/v1",apiRateLimiter);app.use("/api/v1/auth",authRouter);
