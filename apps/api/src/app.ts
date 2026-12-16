@@ -16,6 +16,7 @@ import { datasetsRouter } from "./routes/datasets.js";
 import { externalEvaluationsRouter } from "./routes/externalEvaluations.js";
 import { incidentNotificationsRouter } from "./routes/incidentNotifications.js";
 import { integrationsRouter,integrationIngestRouter } from "./routes/integrations.js";
+import { reportsRouter } from "./routes/reports.js";
 import { errorHandler } from "./lib/http.js";
 import { apiRateLimiter } from "./lib/rateLimits.js";
 export const createApp = () => {
@@ -27,7 +28,7 @@ export const createApp = () => {
  app.use("/api/v1/organizations",organizationsRouter);app.use("/api/v1/organizations",modelsRouter);app.use("/api/v1/organizations",governanceRouter);
  app.use("/api/v1/organizations",operationsRouter);app.use("/api/v1/organizations",monitoringConnectorsRouter);app.use("/api/v1/organizations",incidentNotificationsRouter);
  app.use("/api/v1/monitoring-ingest",monitoringIngestRouter);
- app.use("/api/v1/organizations",integrationsRouter);app.use("/api/v1/integration-ingest",integrationIngestRouter);
+ app.use("/api/v1/organizations",integrationsRouter);app.use("/api/v1/integration-ingest",integrationIngestRouter);app.use("/api/v1/organizations",reportsRouter);
  app.use("/api/v1/organizations",effectivenessReviewsRouter);app.use("/api/v1/organizations",modelChangesRouter);app.use("/api/v1/organizations",artifactsRouter);app.use("/api/v1/organizations",datasetsRouter);app.use("/api/v1/organizations",externalEvaluationsRouter);
  app.use((_req,res)=>res.status(404).json({error:{code:"NOT_FOUND",message:"Route not found."}}));app.use(errorHandler);return app;
 };
