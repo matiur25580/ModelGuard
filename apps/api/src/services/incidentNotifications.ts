@@ -7,11 +7,11 @@ import {IncidentNotification,IncidentNotificationOutbox,IncidentNotificationPoli
 type IncidentNoticeInput={organization:mongoose.Types.ObjectId;governanceModel:mongoose.Types.ObjectId;incident:mongoose.Types.ObjectId;severity:"low"|"moderate"|"high"|"critical";detectedAt:Date;actor:mongoose.Types.ObjectId;title:string;session:ClientSession};
 const DEFAULT_ACK:Record<string,number>={low:240,moderate:120,high:60,critical:15};
 const DEFAULT_ROLES=["owner","platform_administrator","model_owner"];
-async function queueNotices(input:Omit<IncidentNoticeInput,"severity"|"detectedAt"|"actor"|"title"> & {type:"incident_created"|"sla_breached"|"sla_escalated";title:string;message:string;roles:string[]}) {
+async function queueNotices(input:Omit<IncidentNoticeInput,"severity"|"detectedAt"|"actor"|"title"> & {type:"incident_created"|"sla_breached"|"sla_escalated";title:string;message:string;roles:string[];dedupeSuffix?:string}) {
  const memberships=await MembershipModel.find({organization:input.organization,status:"active",role:{$in:input.roles}}).select("user").session(input.session).lean();
  const recipients=[...new Set(memberships.map(m=>String(m.user)))];
  if(!recipients.length)return;
- await IncidentNotificationOutbox.create(recipients.map(recipient=>({organization:input.organization,governanceModel:input.governanceModel,incident:input.incident,recipient:new mongoose.Types.ObjectId(recipient),type:input.type,dedupeKey:String(input.incident)+":"+input.type+":"+recipient,title:input.title,message:input.message,status:"pending",attempts:0,nextAttemptAt:new Date()})),{session:input.session});
+ await IncidentNotificationOutbox.create(recipients.map(recipient=>({organization:input.organization,governanceModel:input.governanceModel,incident:input.incident,recipient:new mongoose.Types.ObjectId(recipient),type:input.type,dedupeKey:String(input.incident)+":"+input.type+":"+(input.dedupeSuffix??"initial")+":"+recipient,title:input.title,message:input.message,status:"pending",attempts:0,nextAttemptAt:new Date()})),{session:input.session});
 }
 export async function createIncidentSlaAndNotifications(input:IncidentNoticeInput) {
  const policy:any=await IncidentNotificationPolicy.findOne({organization:input.organization,governanceModel:input.governanceModel}).session(input.session).lean();
