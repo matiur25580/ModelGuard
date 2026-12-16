@@ -30,7 +30,7 @@ async function modelFor(req:import("express").Request){
 }
 incidentNotificationsRouter.get("/:organizationId/models/:modelId/incident-notification-policy",requirePermission("models:read"),asyncHandler(async(req,res)=>{
  assertOrg(req);const model=await modelFor(req);
- const policy=await IncidentNotificationPolicy.findOne({organization:orgId(req),governanceModel:model._id}).lean();
+ const policy:any=await IncidentNotificationPolicy.findOne({organization:orgId(req),governanceModel:model._id}).lean();
  res.json({policy:policy?{enabled:policy.enabled,acknowledgementMinutes:policy.acknowledgementMinutes,escalationIntervalMinutes:policy.escalationIntervalMinutes,maxEscalationLevels:policy.maxEscalationLevels,notificationRoles:policy.notificationRoles,escalationRoles:policy.escalationRoles}:null});
 }));
 incidentNotificationsRouter.put("/:organizationId/models/:modelId/incident-notification-policy",requirePermission("incidents:manage"),asyncHandler(async(req,res)=>{
@@ -60,6 +60,6 @@ incidentNotificationsRouter.get("/:organizationId/models/:modelId/incidents/:inc
  if(!mongoose.isValidObjectId(req.params.incidentId))throw new HttpError(404,"INCIDENT_NOT_FOUND","The incident was not found.");
  const incident=await ModelIncident.findOne({_id:req.params.incidentId,organization:orgId(req),governanceModel:model._id}).select("_id");
  if(!incident)throw new HttpError(404,"INCIDENT_NOT_FOUND","The incident was not found.");
- const [sla,events]=await Promise.all([IncidentSla.findOne({organization:orgId(req),governanceModel:model._id,incident:incident._id}).lean(),IncidentSlaEvent.find({organization:orgId(req),incident:incident._id}).sort({occurredAt:1}).lean()]);
+ const sla:any=await IncidentSla.findOne({organization:orgId(req),governanceModel:model._id,incident:incident._id}).lean();const events:any[]=await IncidentSlaEvent.find({organization:orgId(req),incident:incident._id}).sort({occurredAt:1}).lean();
  res.json({sla:sla?{id:String(sla._id),severity:sla.severity,state:sla.state,detectedAt:sla.detectedAt,acknowledgementDueAt:sla.acknowledgementDueAt,acknowledgedAt:sla.acknowledgedAt,acknowledgedBy:sla.acknowledgedBy?String(sla.acknowledgedBy):undefined,breachedAt:sla.breachedAt,escalationLevel:sla.escalationLevel,nextEscalationAt:sla.nextEscalationAt}:null,events:events.map(x=>({...x,id:String(x._id),organization:undefined,governanceModel:undefined,incident:undefined,sla:undefined,actor:x.actor?String(x.actor):undefined}))});
 }));
