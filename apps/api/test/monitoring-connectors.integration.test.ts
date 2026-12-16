@@ -1,0 +1,68 @@
+import {beforeAll,afterAll,describe,expect,it} from "vitest";
+import request from "supertest";
+import mongoose from "mongoose";
+import {createHash} from "node:crypto";
+import {createApp} from "../src/app.js";
+import {UserModel} from "../src/models/User.js";
+import {OrganizationModel} from "../src/models/Organization.js";
+import {MembershipModel} from "../src/models/Membership.js";
+import {RefreshSessionModel} from "../src/models/RefreshSession.js";
+import {GovernanceModel} from "../src/models/GovernanceModel.js";
+import {ModelVersion} from "../src/models/ModelVersion.js";
+import {ModelAuditEvent} from "../src/models/ModelAuditEvent.js";
+import {MonitoringObservation,ModelIncident,ModelIncidentEvent} from "../src/models/Operations.js";
+import {MonitoringConnector,MonitoringIngestionEvent,MonitoringAlertRule,MonitoringAlert} from "../src/models/MonitoringConnectors.js";
+const app=createApp();
+let token="",organizationId="",modelId="",versionId="",connectorId="",secret="";
+const auth=()=>({Authorization:"Bearer "+token});
+describe("M21 monitoring connectors and automated alerts",()=>{
+ beforeAll(async()=>{
+  const url=new URL(process.env.MONGODB_URI??"mongodb://127.0.0.1:27017/modelguard_test");
+  url.pathname="/modelguard_m21_test";await mongoose.connect(url.toString());await mongoose.connection.dropDatabase();
+  await Promise.all([UserModel.init(),OrganizationModel.init(),MembershipModel.init(),RefreshSessionModel.init(),GovernanceModel.init(),ModelVersion.init(),ModelAuditEvent.init(),MonitoringObservation.init(),ModelIncident.init(),ModelIncidentEvent.init(),MonitoringConnector.init(),MonitoringIngestionEvent.init(),MonitoringAlertRule.init(),MonitoringAlert.init()]);
+  const password="Secure-Monitoring-Connector-Password-2026";
+  const registered=await request(app).post("/api/v1/auth/register").send({name:"Monitoring Owner",email:"monitoring-owner@example.test",password});
+  expect(registered.status).toBe(201);token=registered.body.accessToken;
+  const organization=await request(app).post("/api/v1/organizations").set(auth()).send({name:"Monitoring Workspace",slug:"monitoring-workspace"});
+  expect(organization.status).toBe(201);organizationId=organization.body.organization.id;
+  const model=await request(app).post("/api/v1/organizations/"+organizationId+"/models").set(auth()).send({name:"Risk Scoring Model",key:"risk-scoring-model",businessPurpose:"Assess risk scores from approved operational data for analyst review.",modelType:"classification"});
+  expect(model.status).toBe(201);modelId=model.body.model.id;
+  const version=await request(app).post("/api/v1/organizations/"+organizationId+"/models/"+modelId+"/versions").set(auth()).send({version:"1.0.0",changeSummary:"Initial monitoring connector integration test version."});
+  expect(version.status).toBe(201);versionId=version.body.version.id;
+ },30000);
+ afterAll(async()=>{await mongoose.disconnect();});
+ it("creates a version-bound connector and stores only a digest of its one-time secret",async()=>{
+  const created=await request(app).post("/api/v1/organizations/"+organizationId+"/models/"+modelId+"/monitoring-connectors").set(auth()).send({name:"Production telemetry",sourceSystem:"prometheus",modelVersionId:versionId});
+  expect(created.status).toBe(201);connectorId=created.body.connector.id;secret=created.body.secret;
+  expect(secret).toBeTypeOf("string");expect(created.body.secretDelivery).toBe("shown_once");
+  const stored=await MonitoringConnector.findById(connectorId).select("+tokenHash");
+  expect(stored?.tokenHash).toBe(createHash("sha256").update(secret).digest("hex"));
+  expect(JSON.stringify(created.body.connector)).not.toContain(secret);
+ });
+ it("creates threshold incidents transactionally and handles idempotent and conflicting event replays",async()=>{
+  const rule=await request(app).post("/api/v1/organizations/"+organizationId+"/models/"+modelId+"/monitoring-alert-rules").set(auth()).send({name:"High population stability shift",metricKey:"psi",operator:"gt",threshold:0.2,severity:"high"});
+  expect(rule.status).toBe(201);
+  const payload={eventId:"prometheus-run-001",observationType:"drift",severity:"warning",summary:"Population stability index exceeded the configured review threshold.",metrics:{psi:0.31,accuracy:0.92}};
+  const ingest=()=>request(app).post("/api/v1/monitoring-ingest/"+connectorId).set("Authorization","Bearer "+secret).send(payload);
+  const created=await ingest();expect(created.status).toBe(201);expect(created.body.duplicate).toBe(false);expect(created.body.alerts).toHaveLength(1);
+  const duplicate=await ingest();expect(duplicate.status).toBe(200);expect(duplicate.body.duplicate).toBe(true);
+  const conflict=await request(app).post("/api/v1/monitoring-ingest/"+connectorId).set("Authorization","Bearer "+secret).send({...payload,metrics:{psi:0.45}});
+  expect(conflict.status).toBe(409);
+  expect(await MonitoringObservation.countDocuments({organization:organizationId,governanceModel:modelId})).toBe(1);
+  expect(await MonitoringIngestionEvent.countDocuments({connector:connectorId})).toBe(1);
+  expect(await MonitoringAlert.countDocuments({connector:connectorId})).toBe(1);
+  expect(await ModelIncident.countDocuments({organization:organizationId,governanceModel:modelId})).toBe(1);
+  const alerts=await request(app).get("/api/v1/organizations/"+organizationId+"/models/"+modelId+"/monitoring-alerts").set(auth());
+  expect(alerts.status).toBe(200);expect(alerts.body.alerts).toHaveLength(1);
+  const incidents=await request(app).get("/api/v1/organizations/"+organizationId+"/models/"+modelId+"/incidents").set(auth());
+  expect(incidents.status).toBe(200);expect(incidents.body.incidents).toHaveLength(1);
+ });
+ it("rejects missing or revoked connector credentials",async()=>{
+  const missing=await request(app).post("/api/v1/monitoring-ingest/"+connectorId).send({eventId:"no-auth",observationType:"drift",severity:"warning",summary:"Missing credentials should be rejected safely.",metrics:{psi:0.3}});
+  expect(missing.status).toBe(401);
+  const revoked=await request(app).patch("/api/v1/organizations/"+organizationId+"/monitoring-connectors/"+connectorId+"/revoke").set(auth());
+  expect(revoked.status).toBe(200);expect(revoked.body.connector.status).toBe("revoked");
+  const after=await request(app).post("/api/v1/monitoring-ingest/"+connectorId).set("Authorization","Bearer "+secret).send({eventId:"after-revoke",observationType:"drift",severity:"warning",summary:"Revoked connector must not accept new events.",metrics:{psi:0.3}});
+  expect(after.status).toBe(401);
+ });
+});
