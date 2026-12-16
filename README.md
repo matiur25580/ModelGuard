@@ -43,6 +43,11 @@ React + TypeScript + Vite, Express + TypeScript, MongoDB/Mongoose, Zod configura
 - Recipient-scoped notification inbox and read state; acknowledgement stops further escalation.
 - Notifications are in-app only; email/SMS/chat transports and provider integrations are not included.
 
+## Milestone 23 — Enterprise integration framework
+- Organization-bound, least-privilege integration credentials with one-time secrets, expiry and revocation.
+- Normalized external governance-event ingestion with tenant binding, idempotent replay handling and append-only records.
+- Provider-specific adapters and outbound webhooks remain separate future work.
+
 ## Local development
 1. Use Node.js 22+ and MongoDB (or Docker Compose).
 2. Copy .env.example to .env and set a unique JWT_SECRET.
