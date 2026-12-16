@@ -1,7 +1,8 @@
 import mongoose,{type ClientSession} from "mongoose";
 import {MembershipModel} from "../models/Membership.js";
+import {ModelIncident} from "../models/Operations.js";
 import {ModelAuditEvent} from "../models/ModelAuditEvent.js";
-import {IncidentNotification,IncidentNotificationOutbox,IncidentNotificationPolicy,IncidentSla,IncidentSlaEvent,NOTIFICATION_ROLES} from "../models/IncidentNotifications.js";
+import {IncidentNotification,IncidentNotificationOutbox,IncidentNotificationPolicy,IncidentSla,IncidentSlaEvent} from "../models/IncidentNotifications.js";
 
 type IncidentNoticeInput={organization:mongoose.Types.ObjectId;governanceModel:mongoose.Types.ObjectId;incident:mongoose.Types.ObjectId;severity:"low"|"moderate"|"high"|"critical";detectedAt:Date;actor:mongoose.Types.ObjectId;title:string;session:ClientSession};
 const DEFAULT_ACK:Record<string,number>={low:240,moderate:120,high:60,critical:15};
@@ -63,7 +64,7 @@ export async function processDueIncidentSlas(limit=100,now=new Date()) {
      await IncidentSlaEvent.create([{organization:sla.organization,governanceModel:sla.governanceModel,incident:sla.incident,sla:sla._id,eventType:"breached",note:"Incident acknowledgement deadline was missed."}],{session});
      const roles=policy?.escalationRoles?.length?policy.escalationRoles:DEFAULT_ROLES;
      await queueNotices({organization:sla.organization,governanceModel:sla.governanceModel,incident:sla.incident,session,type:"sla_breached",title:"Incident acknowledgement SLA breached",message:"An incident passed its acknowledgement deadline.",roles});
-     await ModelAuditEvent.create([{organization:sla.organization,governanceModel:sla.governanceModel,action:"incident_sla_breached",actor:sla.acknowledgedBy??new mongoose.Types.ObjectId("000000000000000000000000"),summary:"Incident acknowledgement SLA breached"}],{session});
+     const incident=await ModelIncident.findById(sla.incident).select("reportedBy").session(session);\n     if(incident)await ModelAuditEvent.create([{organization:sla.organization,governanceModel:sla.governanceModel,action:"incident_sla_breached",actor:incident.reportedBy,summary:"Incident acknowledgement SLA breached"}],{session});
      breached++;
     }else if(sla.state==="breached"&&sla.nextEscalationAt&&sla.nextEscalationAt<=now){
      const max=policy?.maxEscalationLevels??3;if(sla.escalationLevel>=max){sla.nextEscalationAt=undefined;await sla.save({session});return;}
@@ -71,7 +72,7 @@ export async function processDueIncidentSlas(limit=100,now=new Date()) {
      await IncidentSlaEvent.create([{organization:sla.organization,governanceModel:sla.governanceModel,incident:sla.incident,sla:sla._id,eventType:"escalated",escalationLevel:level,note:"Incident escalated to level "+level+" after continued SLA breach."}],{session});
      const roles=policy?.escalationRoles?.length?policy.escalationRoles:DEFAULT_ROLES;
      await queueNotices({organization:sla.organization,governanceModel:sla.governanceModel,incident:sla.incident,session,type:"sla_escalated",title:"Incident SLA escalation level "+level,message:"An unacknowledged incident has reached escalation level "+level+".",roles});
-     await ModelAuditEvent.create([{organization:sla.organization,governanceModel:sla.governanceModel,action:"incident_sla_escalated",actor:new mongoose.Types.ObjectId("000000000000000000000000"),summary:"Incident SLA escalated to level "+level}],{session});
+     const incident=await ModelIncident.findById(sla.incident).select("reportedBy").session(session);\n     if(incident)await ModelAuditEvent.create([{organization:sla.organization,governanceModel:sla.governanceModel,action:"incident_sla_escalated",actor:incident.reportedBy,summary:"Incident SLA escalated to level "+level}],{session});
      escalated++;
     }
    });
