@@ -36,6 +36,13 @@ React + TypeScript + Vite, Express + TypeScript, MongoDB/Mongoose, Zod configura
 - Threshold matches create alerts, incidents, incident history and audit events transactionally.
 - Provider-specific adapters, outbound notifications and automated remediation are not included.
 
+## Milestone 22 — Incident notifications and SLA escalation
+- Tenant/model-scoped notification and acknowledgement-SLA policies with severity-based deadlines and role-based escalation.
+- Manual and monitoring-triggered incidents create SLA records and durable notification outbox entries transactionally.
+- Background worker detects missed acknowledgement deadlines, records append-only breach/escalation history and retries in-app inbox delivery.
+- Recipient-scoped notification inbox and read state; acknowledgement stops further escalation.
+- Notifications are in-app only; email/SMS/chat transports and provider integrations are not included.
+
 ## Local development
 1. Use Node.js 22+ and MongoDB (or Docker Compose).
 2. Copy .env.example to .env and set a unique JWT_SECRET.
