@@ -15,7 +15,8 @@ async function queueNotices(input:Omit<IncidentNoticeInput,"severity"|"detectedA
 }
 export async function createIncidentSlaAndNotifications(input:IncidentNoticeInput) {
  const policy=await IncidentNotificationPolicy.findOne({organization:input.organization,governanceModel:input.governanceModel}).session(input.session).lean();
- if(policy&&!policy.enabled)return null;\n const ackMinutes=policy?.acknowledgementMinutes?.[input.severity]??DEFAULT_ACK[input.severity];
+ if(policy&&!policy.enabled)return null;
+ const ackMinutes=policy?.acknowledgementMinutes?.[input.severity]??DEFAULT_ACK[input.severity];
  const sla=new IncidentSla({organization:input.organization,governanceModel:input.governanceModel,incident:input.incident,severity:input.severity,state:"pending",detectedAt:input.detectedAt,acknowledgementDueAt:new Date(input.detectedAt.getTime()+ackMinutes*60_000),escalationLevel:0});
  await sla.save({session:input.session});
  await IncidentSlaEvent.create([{organization:input.organization,governanceModel:input.governanceModel,incident:input.incident,sla:sla._id,eventType:"created",note:"Acknowledgement SLA started."}],{session:input.session});
@@ -64,7 +65,8 @@ export async function processDueIncidentSlas(limit=100,now=new Date()) {
      await IncidentSlaEvent.create([{organization:sla.organization,governanceModel:sla.governanceModel,incident:sla.incident,sla:sla._id,eventType:"breached",note:"Incident acknowledgement deadline was missed."}],{session});
      const roles=policy?.escalationRoles?.length?policy.escalationRoles:DEFAULT_ROLES;
      await queueNotices({organization:sla.organization,governanceModel:sla.governanceModel,incident:sla.incident,session,type:"sla_breached",title:"Incident acknowledgement SLA breached",message:"An incident passed its acknowledgement deadline.",roles});
-     const incident=await ModelIncident.findById(sla.incident).select("reportedBy").session(session);\n     if(incident)await ModelAuditEvent.create([{organization:sla.organization,governanceModel:sla.governanceModel,action:"incident_sla_breached",actor:incident.reportedBy,summary:"Incident acknowledgement SLA breached"}],{session});
+     const incident=await ModelIncident.findById(sla.incident).select("reportedBy").session(session);
+     if(incident)await ModelAuditEvent.create([{organization:sla.organization,governanceModel:sla.governanceModel,action:"incident_sla_breached",actor:incident.reportedBy,summary:"Incident acknowledgement SLA breached"}],{session});
      breached++;
     }else if(sla.state==="breached"&&sla.nextEscalationAt&&sla.nextEscalationAt<=now){
      const max=policy?.maxEscalationLevels??3;if(sla.escalationLevel>=max){sla.nextEscalationAt=undefined;await sla.save({session});return;}
@@ -72,7 +74,8 @@ export async function processDueIncidentSlas(limit=100,now=new Date()) {
      await IncidentSlaEvent.create([{organization:sla.organization,governanceModel:sla.governanceModel,incident:sla.incident,sla:sla._id,eventType:"escalated",escalationLevel:level,note:"Incident escalated to level "+level+" after continued SLA breach."}],{session});
      const roles=policy?.escalationRoles?.length?policy.escalationRoles:DEFAULT_ROLES;
      await queueNotices({organization:sla.organization,governanceModel:sla.governanceModel,incident:sla.incident,session,type:"sla_escalated",title:"Incident SLA escalation level "+level,message:"An unacknowledged incident has reached escalation level "+level+".",roles});
-     const incident=await ModelIncident.findById(sla.incident).select("reportedBy").session(session);\n     if(incident)await ModelAuditEvent.create([{organization:sla.organization,governanceModel:sla.governanceModel,action:"incident_sla_escalated",actor:incident.reportedBy,summary:"Incident SLA escalated to level "+level}],{session});
+     const incident=await ModelIncident.findById(sla.incident).select("reportedBy").session(session);
+     if(incident)await ModelAuditEvent.create([{organization:sla.organization,governanceModel:sla.governanceModel,action:"incident_sla_escalated",actor:incident.reportedBy,summary:"Incident SLA escalated to level "+level}],{session});
      escalated++;
     }
    });
