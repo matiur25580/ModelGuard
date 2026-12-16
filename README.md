@@ -48,7 +48,7 @@ React + TypeScript + Vite, Express + TypeScript, MongoDB/Mongoose, Zod configura
 - Normalized external governance-event ingestion with tenant binding, idempotent replay handling and append-only records.
 - Provider-specific adapters and outbound webhooks remain separate future work.
 
-## Local development
+## Milestone 25 — Production operations and recovery readiness\n- Separate liveness and MongoDB-aware readiness probes, server-generated request correlation IDs and structured request logs.\n- Graceful SIGTERM/SIGINT shutdown with worker stop, HTTP drain, database disconnect and bounded timeout.\n- MongoDB backup/restore runbook, recovery drill and production operations checklist.\n- Backup execution, managed snapshots/PITR and production infrastructure remain operator/deployment responsibilities.\n\n## Local development
 1. Use Node.js 22+ and MongoDB (or Docker Compose).
 2. Copy .env.example to .env and set a unique JWT_SECRET.
 3. Run npm install, then npm run dev.
