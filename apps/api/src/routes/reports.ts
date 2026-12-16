@@ -30,22 +30,24 @@ reportsRouter.get("/:organizationId/reports/governance-export",requirePermission
  const modelFilter:Record<string,unknown>={organization};if(input.modelId){const model=await GovernanceModel.findOne({_id:input.modelId,organization}).select("_id");if(!model)throw new HttpError(404,"MODEL_NOT_FOUND","The selected model was not found in this organization.");modelFilter.governanceModel=model._id;}
  const dateFilter=(field:string)=>({[field]:{$gte:from,$lt:to}});
  const [models,versions,auditEvents,evaluations,risks,securityReviews,releases,artifacts,observations,incidents,incidentEvents]=await Promise.all([
-  GovernanceModel.find(input.modelId?{_id:input.modelId,organization}:{organization}).sort({createdAt:-1}).limit(1000).lean(),
-  ModelVersion.find({...modelFilter,...dateFilter("createdAt")}).sort({createdAt:-1}).limit(1000).lean(),
-  ModelAuditEvent.find({organization,...(input.modelId?{governanceModel:input.modelId}:{}),...dateFilter("occurredAt")}).sort({occurredAt:-1}).limit(1000).lean(),
-  EvaluationEvidence.find({...modelFilter,...dateFilter("createdAt")}).sort({createdAt:-1}).limit(1000).lean(),
-  RiskAssessment.find({...modelFilter,...dateFilter("createdAt")}).sort({createdAt:-1}).limit(1000).lean(),
-  SecurityReview.find({...modelFilter,...dateFilter("createdAt")}).sort({createdAt:-1}).limit(1000).lean(),
-  ReleaseDecision.find({...modelFilter,...dateFilter("createdAt")}).sort({createdAt:-1}).limit(1000).lean(),
-  StoredArtifact.find({...modelFilter,...dateFilter("createdAt")}).select("-objectKey").sort({createdAt:-1}).limit(1000).lean(),
-  MonitoringObservation.find({...modelFilter,...dateFilter("observedAt")}).sort({observedAt:-1}).limit(1000).lean(),
-  ModelIncident.find({...modelFilter,...dateFilter("detectedAt")}).sort({detectedAt:-1}).limit(1000).lean(),
-  ModelIncidentEvent.find({organization,...(input.modelId?{governanceModel:input.modelId}:{}),...dateFilter("occurredAt")}).sort({occurredAt:-1}).limit(1000).lean()
+  GovernanceModel.find(input.modelId?{_id:input.modelId,organization}:{organization}).sort({createdAt:-1}).limit(1001).lean(),
+  ModelVersion.find({...modelFilter,...dateFilter("createdAt")}).sort({createdAt:-1}).limit(1001).lean(),
+  ModelAuditEvent.find({organization,...(input.modelId?{governanceModel:input.modelId}:{}),...dateFilter("occurredAt")}).sort({occurredAt:-1}).limit(1001).lean(),
+  EvaluationEvidence.find({...modelFilter,...dateFilter("createdAt")}).sort({createdAt:-1}).limit(1001).lean(),
+  RiskAssessment.find({...modelFilter,...dateFilter("createdAt")}).sort({createdAt:-1}).limit(1001).lean(),
+  SecurityReview.find({...modelFilter,...dateFilter("createdAt")}).sort({createdAt:-1}).limit(1001).lean(),
+  ReleaseDecision.find({...modelFilter,...dateFilter("createdAt")}).sort({createdAt:-1}).limit(1001).lean(),
+  StoredArtifact.find({...modelFilter,...dateFilter("createdAt")}).select("-objectKey").sort({createdAt:-1}).limit(1001).lean(),
+  MonitoringObservation.find({...modelFilter,...dateFilter("observedAt")}).sort({observedAt:-1}).limit(1001).lean(),
+  ModelIncident.find({...modelFilter,...dateFilter("detectedAt")}).sort({detectedAt:-1}).limit(1001).lean(),
+  ModelIncidentEvent.find({organization,...(input.modelId?{governanceModel:input.modelId}:{}),...dateFilter("occurredAt")}).sort({occurredAt:-1}).limit(1001).lean()
  ]);
- const data={models,versions,auditEvents,evaluations,risks,securityReviews,releases,artifacts,observations,incidents,incidentEvents};
+ const rawData={models,versions,auditEvents,evaluations,risks,securityReviews,releases,artifacts,observations,incidents,incidentEvents};
+ const truncatedCollections=Object.entries(rawData).filter(([,items])=>items.length>1000).map(([key])=>key);
+ const data=Object.fromEntries(Object.entries(rawData).map(([key,items])=>[key,items.slice(0,1000)])) as typeof rawData;
  const records=Object.fromEntries(Object.entries(data).map(([key,value])=>[key,asPlain(value)]));
  const counts=Object.fromEntries(Object.entries(data).map(([key,value])=>[key,value.length]));
- const manifest={schemaVersion:"1.0",organizationId:String(organization),generatedAt:new Date().toISOString(),period:{from:from.toISOString(),to:to.toISOString()},modelId:input.modelId??null,counts,limits:{maxRecordsPerCollection:1000},data:records};
+ const manifest={schemaVersion:"1.0",organizationId:String(organization),generatedAt:new Date().toISOString(),period:{from:from.toISOString(),to:to.toISOString()},modelId:input.modelId??null,counts,limits:{maxRecordsPerCollection:1000},truncatedCollections,data:records};
  const canonical=JSON.stringify(manifest),sha256=createHash("sha256").update(canonical).digest("hex");
  if(input.format==="csv"){
   const rows=[
@@ -53,12 +55,14 @@ reportsRouter.get("/:organizationId/reports/governance-export",requirePermission
    ...evaluations.map(x=>({recordType:"evaluation",recordId:safeId(x._id),modelId:safeId(x.governanceModel),occurredAt:x.createdAt,actorId:safeId(x.submittedBy),action:x.evaluationType,summary:x.methodology,details:{modelVersionId:safeId(x.modelVersion),datasetVersionId:safeId(x.datasetVersion),metrics:asPlain(x.metrics),evidenceDigest:x.evidenceDigest}})),
    ...risks.map(x=>({recordType:"risk_assessment",recordId:safeId(x._id),modelId:safeId(x.governanceModel),occurredAt:x.createdAt,actorId:safeId(x.reviewedBy),action:x.decision,summary:x.rationale,details:{category:x.category,score:x.score,riskBand:x.riskBand,controls:asPlain(x.controls)}})),
    ...securityReviews.map(x=>({recordType:"security_review",recordId:safeId(x._id),modelId:safeId(x.governanceModel),occurredAt:x.createdAt,actorId:safeId(x.reviewedBy),action:x.outcome,summary:x.summary,details:{domain:x.domain,findings:asPlain(x.findings)}})),
+   ...artifacts.map(x=>({recordType:"artifact",recordId:safeId(x._id),modelId:safeId(x.governanceModel),occurredAt:x.createdAt,actorId:safeId(x.createdBy),action:x.status,summary:x.originalFilename,details:{category:x.category,contentType:x.contentType,sizeBytes:x.sizeBytes,sha256:x.sha256}})),
    ...releases.map(x=>({recordType:"release_decision",recordId:safeId(x._id),modelId:safeId(x.governanceModel),occurredAt:x.createdAt,actorId:safeId(x.approvedBy),action:x.decision,summary:x.rationale,details:{checks:asPlain(x.checks),riskAssessmentIds:asPlain(x.riskAssessments)}})),
    ...observations.map(x=>({recordType:"monitoring_observation",recordId:safeId(x._id),modelId:safeId(x.governanceModel),occurredAt:x.observedAt,actorId:safeId(x.recordedBy),action:x.observationType,summary:x.summary,details:{severity:x.severity,source:x.source,metrics:asPlain(x.metrics)}})),
    ...incidents.map(x=>({recordType:"incident",recordId:safeId(x._id),modelId:safeId(x.governanceModel),occurredAt:x.detectedAt,actorId:safeId(x.reportedBy),action:x.status,summary:x.title,details:{severity:x.severity,category:x.category,impactSummary:x.impactSummary}})),
    ...incidentEvents.map(x=>({recordType:"incident_event",recordId:safeId(x._id),modelId:safeId(x.governanceModel),occurredAt:x.occurredAt,actorId:safeId(x.actor),action:x.action,summary:x.note,details:{incidentId:safeId(x.incident),fromStatus:x.fromStatus,toStatus:x.toStatus}}))
   ].sort((a,b)=>new Date(String(b.occurredAt)).getTime()-new Date(String(a.occurredAt)).getTime());
-  res.setHeader("Content-Type","text/csv; charset=utf-8");res.setHeader("Content-Disposition",'attachment; filename="modelguard-governance-report.csv"');res.setHeader("X-Report-SHA256",sha256);res.setHeader("X-Report-Record-Count",String(rows.length));res.status(200).send(csv(rows));return;
+  const content=csv(rows),csvSha256=createHash("sha256").update(content).digest("hex");
+  res.setHeader("Content-Type","text/csv; charset=utf-8");res.setHeader("Content-Disposition",'attachment; filename="modelguard-governance-report.csv"');res.setHeader("X-Report-SHA256",csvSha256);res.setHeader("X-Report-Record-Count",String(rows.length));res.status(200).send(content);return;
  }
  res.setHeader("X-Report-SHA256",sha256);res.setHeader("Content-Disposition",'attachment; filename="modelguard-governance-export.json"');res.status(200).json({...manifest,integrity:{algorithm:"SHA-256",digest:sha256,canonicalization:"UTF-8 JSON.stringify of manifest before integrity field"}});
 }));
