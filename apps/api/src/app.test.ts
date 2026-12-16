@@ -1,9 +1,33 @@
 import { describe, expect, it } from "vitest";
 import request from "supertest";
+import mongoose from "mongoose";
 import { createApp } from "./app.js";
 
 describe("ModelGuard API", () => {
   const app = createApp();
+
+  it("exposes liveness independently of database readiness", async () => {
+    const r = await request(app).get("/api/v1/live");
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ status: "ok", service: "modelguard-api" });
+  });
+
+  it("reports readiness only when MongoDB is connected", async () => {
+    const previous = mongoose.connection.readyState;
+    try {
+      Object.defineProperty(mongoose.connection, "readyState", { configurable: true, value: 0 });
+      const r = await request(app).get("/api/v1/ready");
+      expect(r.status).toBe(503);
+      expect(r.body).toMatchObject({ status: "not_ready", dependencies: { mongodb: "disconnected" } });
+    } finally {
+      Object.defineProperty(mongoose.connection, "readyState", { configurable: true, value: previous });
+    }
+  });
+
+  it("adds a server-generated request correlation ID", async () => {
+    const r = await request(app).get("/api/v1/live");
+    expect(r.headers["x-request-id"]).toMatch(/^[0-9a-f-]{36}$/i);
+  });
 
   it("exposes versioned health without consuming the API rate-limit budget", async () => {
     const r = await request(app).get("/api/v1/health");
