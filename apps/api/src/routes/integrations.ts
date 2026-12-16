@@ -1,6 +1,6 @@
 import {Router} from "express";
 import mongoose from "mongoose";
-import {createHash,randomBytes,timingSafeEqual} from "node:crypto";
+import {createHash,randomBytes} from "node:crypto";
 import {z} from "zod";
 import {asyncHandler,HttpError} from "../lib/http.js";
 import {authenticate,requireOrganizationMembership,requirePermission} from "../middleware/auth.js";
@@ -22,7 +22,7 @@ integrationsRouter.post("/:organizationId/integration-credentials",requirePermis
  assertOrg(req);const input=createInput.parse(req.body),secret="mg_int_"+randomBytes(32).toString("base64url");
  const tokenHash=createHash("sha256").update(secret).digest("hex"),expiresAt=new Date(Date.now()+input.expiresInDays*86400000);
  const credential=await IntegrationCredential.create({organization:orgId(req),name:input.name,keyPrefix:secret.slice(0,15),tokenHash,scopes:["events:ingest"],expiresAt,createdBy:req.authUser!._id});
- await ModelAuditEvent.create({organization:orgId(req),governanceModel:new mongoose.Types.ObjectId("000000000000000000000000"),action:"integration_credential_created",actor:req.authUser!._id,summary:"Integration credential created: "+input.name});
+ await ModelAuditEvent.create({organization:orgId(req),action:"integration_credential_created",actor:req.authUser!._id,summary:"Integration credential created: "+input.name});
  res.status(201).json({credential:safeCredential(credential),secret,secretDelivery:"shown_once"});
 }));
 integrationsRouter.get("/:organizationId/integration-credentials",requirePermission("integrations:manage"),asyncHandler(async(req,res)=>{
@@ -32,7 +32,7 @@ integrationsRouter.patch("/:organizationId/integration-credentials/:credentialId
  assertOrg(req);if(!mongoose.isValidObjectId(req.params.credentialId))throw new HttpError(404,"INTEGRATION_CREDENTIAL_NOT_FOUND","The integration credential was not found.");
  const credential=await IntegrationCredential.findOneAndUpdate({_id:req.params.credentialId,organization:orgId(req),status:"active"},{$set:{status:"revoked",revokedAt:new Date()}},{new:true,runValidators:true});
  if(!credential)throw new HttpError(404,"INTEGRATION_CREDENTIAL_NOT_FOUND","The active integration credential was not found.");
- await ModelAuditEvent.create({organization:orgId(req),governanceModel:new mongoose.Types.ObjectId("000000000000000000000000"),action:"integration_credential_revoked",actor:req.authUser!._id,summary:"Integration credential revoked: "+credential.name});
+ await ModelAuditEvent.create({organization:orgId(req),action:"integration_credential_revoked",actor:req.authUser!._id,summary:"Integration credential revoked: "+credential.name});
  res.json({credential:safeCredential(credential)});
 }));
 
