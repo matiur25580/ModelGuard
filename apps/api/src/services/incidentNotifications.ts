@@ -14,7 +14,7 @@ async function queueNotices(input:Omit<IncidentNoticeInput,"severity"|"detectedA
  await IncidentNotificationOutbox.create(recipients.map(recipient=>({organization:input.organization,governanceModel:input.governanceModel,incident:input.incident,recipient:new mongoose.Types.ObjectId(recipient),type:input.type,dedupeKey:String(input.incident)+":"+input.type+":"+recipient,title:input.title,message:input.message,status:"pending",attempts:0,nextAttemptAt:new Date()})),{session:input.session});
 }
 export async function createIncidentSlaAndNotifications(input:IncidentNoticeInput) {
- const policy=await IncidentNotificationPolicy.findOne({organization:input.organization,governanceModel:input.governanceModel}).session(input.session).lean();
+ const policy:any=await IncidentNotificationPolicy.findOne({organization:input.organization,governanceModel:input.governanceModel}).session(input.session).lean();
  if(policy&&!policy.enabled)return null;
  const ackMinutes=policy?.acknowledgementMinutes?.[input.severity]??DEFAULT_ACK[input.severity];
  const sla=new IncidentSla({organization:input.organization,governanceModel:input.governanceModel,incident:input.incident,severity:input.severity,state:"pending",detectedAt:input.detectedAt,acknowledgementDueAt:new Date(input.detectedAt.getTime()+ackMinutes*60_000),escalationLevel:0});
@@ -59,7 +59,7 @@ export async function processDueIncidentSlas(limit=100,now=new Date()) {
   try{
    await session.withTransaction(async()=>{
     const sla=await IncidentSla.findById(item._id).session(session);if(!sla)return;
-    const policy=await IncidentNotificationPolicy.findOne({organization:sla.organization,governanceModel:sla.governanceModel}).session(session).lean();
+    const policy:any=await IncidentNotificationPolicy.findOne({organization:sla.organization,governanceModel:sla.governanceModel}).session(session).lean();
     if(sla.state==="pending"&&!sla.acknowledgedAt&&sla.acknowledgementDueAt<=now){
      sla.state="breached";sla.breachedAt=now;const interval=(policy?.escalationIntervalMinutes??60)*60_000;sla.nextEscalationAt=new Date(now.getTime()+interval);await sla.save({session});
      await IncidentSlaEvent.create([{organization:sla.organization,governanceModel:sla.governanceModel,incident:sla.incident,sla:sla._id,eventType:"breached",note:"Incident acknowledgement deadline was missed."}],{session});
